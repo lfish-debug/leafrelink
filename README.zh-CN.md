@@ -1,8 +1,14 @@
-# LeafRelink
+# <img src="public/leafrelink.png" width="40" alt=""> LeafRelink
 
-[English](README.md)
+[![MIT 协议](docs/media/mit.png)](LICENSE) [![Node.js 24](docs/media/node.png)](package.json)
 
-在浏览器中核对并迁移 EPUB 高亮。并排查看旧版选文与新版候选位置，辨认哪些高亮可以迁移、哪些需要确认、哪些在新版中已找不到。
+**在新版 EPUB 中找回高亮，逐条核对位置，再保存带标记的副本。** 全程在浏览器中完成。
+
+[快速开始](#快速开始) · [下载示例文件](examples/README.md) · [English](README.md)
+
+[![中文深色界面中已确认的高亮及新旧版对照](docs/media/review-zh.png)](docs/media/review.gif)
+
+[观看 12 秒操作演示](docs/media/review.gif) · [查看两处候选的对照截图](docs/media/review.png)
 
 ## 快速开始
 
@@ -18,6 +24,12 @@ npm run dev
 点击 **带高亮的 EPUB 副本** 下载含三处高亮的新版副本。**HTML 报告**会记录四条审阅结果，包括删除的段落。
 
 也可以下载[示例文件](examples/README.md)，通过三个文件选择框复现同一组结果。
+
+## 适用场景
+
+拿到一本书的修订版后，你想知道旧版的高亮还能在哪里找到。LeafRelink 会展示旧版上下文和新版候选位置，并在报告中保留缺失条目。示例中，提到灯笼的句子出现了两次。旧版笔记提及钟声，帮助你选中第二处。
+
+[Calibre](https://manual.calibre-ebook.com/viewer.html) 可以随 EPUB 保存高亮和笔记。[Foliate](https://github.com/johnfactotum/foliate) 和 [Thorium Reader](https://github.com/edrlab/thorium-reader) 提供阅读和批注功能。LeafRelink 专注于核对同一本书的两个版本，生成独立的带标记副本和审阅记录。
 
 ## 对照自己的书籍
 
@@ -36,6 +48,30 @@ npm run dev
 适用于**可读取的流式 EPUB**和单书高亮。文字匹配支持 Unicode 组合形式和空白差异，改写过的段落可能仍无法匹配。暂不支持受阅读限制或固定版式的 EPUB。可读取的签名 EPUB，以及检测到活动内容或远程资源的 EPUB，可以导出审阅报告，无法生成高亮副本。
 
 文件和比较结果在设备上的浏览器内存中处理，浏览器只保存语言和主题偏好。完整报告含选文与笔记，需要分享概况时可以使用仅含计数的 JSON。
+
+## 匹配原理
+
+1. [EPUB 读取模块](src/epub.ts) 用 ZIP.js 读取包文件并按阅读顺序提取正文。[JSON 导入模块](src/annotations.ts) 读取选文、可选笔记和章节名。
+2. [Web Worker](src/match-worker.ts) 在规范化后的段落中搜索选文。可靠匹配要求两版均只有一处命中，选文至少含 12 个字母或数字，且上下文相符。重复或过短的选文需要人工审阅。
+3. [高亮写入模块](src/mark.ts) 将选中位置映射回 XHTML 文本节点。重叠区域合并显示，[审阅报告](src/report.ts)保留每条决定。
+
+## 常见问题
+
+**可以手工准备选文吗？** 将以下内容保存为 UTF-8 JSON 文件。每条选文还可附加 `note` 和 `chapter`。
+
+```json
+{
+  "format": "leafrelink-highlights",
+  "version": 1,
+  "entries": [{ "text": "The tide ledger belongs beside the west window." }]
+}
+```
+
+**为什么会出现未匹配的高亮？** 新版可能删除或改写了原文。请核对旧版文件和选文内容。跨段落的选文可以拆成多条再试。
+
+**高亮保存在哪里？** 副本直接在正文中标记选文。笔记和审阅决定保存在报告里。阅读器的主题可能影响高亮显示。
+
+**文件大小有什么限制？** 每本 EPUB 压缩后最多 64 MiB，解压后最多 256 MiB，归档条目最多 10,000 个，单章最多 8 MiB，提取的正文最多 16 MiB。批注 JSON 最多 4 MiB、2,000 条。
 
 ## 兼容性
 
@@ -71,6 +107,10 @@ npm run test:browser
 ## 参与贡献
 
 请参阅[贡献指南](CONTRIBUTING.md)、[更新记录](CHANGELOG.md)和[安全政策](SECURITY.md)。
+
+## 后续计划
+
+验证更多 KOReader 版本的真机导出，检查更多桌面阅读器中的高亮效果，并探索跨会话恢复审阅决定的方式。
 
 ## 开源协议
 

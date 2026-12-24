@@ -50,7 +50,7 @@ select, .secondary { background: var(--panel); color: var(--ink); }
 .shell { width: min(100% - 2.5rem, 70rem); margin-inline: auto; }
 .masthead { border-bottom: 1px solid var(--line); }
 .masthead .shell { min-height: 4rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
-.brand { font-weight: 750; letter-spacing: -.035em; font-size: 1.28rem; }
+.brand { display: inline-flex; align-items: center; gap: .55rem; font-weight: 750; letter-spacing: -.035em; font-size: 1.28rem; }
 .privacy { font-size: .86rem; color: var(--quiet); }
 .header-controls { display: flex; align-items: center; gap: .65rem; flex-wrap: wrap; font-size: .85rem; }
 .header-controls select { border-color: var(--line); padding: .5rem; }

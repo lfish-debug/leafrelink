@@ -78,10 +78,11 @@ test('reviews repeated passages and downloads complete reports from the offline 
         return;
       }
       const path = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
-      assert.match(path, /^(?:index\.html|assets\/[\w-]+\.(?:js|css))$/);
+      assert.match(path, /^(?:index\.html|leafrelink\.png|assets\/[\w-]+\.(?:js|css))$/);
       await route.fulfill({ path: fileURLToPath(new URL(`../dist/${path}`, import.meta.url)) });
     });
     await openPage(page, assetsOrigin);
+    await page.locator('.brand img').evaluate((image: HTMLImageElement) => image.decode());
     await page.getByRole('button', { name: 'Try the sample' }).click();
     await page.getByRole('heading', { name: 'Review highlights' }).waitFor();
     assert.equal(await page.locator('#results li').count(), 4);

@@ -1,8 +1,14 @@
-# LeafRelink
+# <img src="public/leafrelink.png" width="40" alt=""> LeafRelink
 
-[简体中文](README.zh-CN.md)
+[![MIT License](docs/media/mit.png)](LICENSE) [![Node.js 24](docs/media/node.png)](package.json)
 
-Review and carry your highlights from one EPUB edition to another, entirely in your browser. LeafRelink shows the old passage alongside the revised edition so you can see which highlights moved, which need a decision, and which are missing.
+**Find your highlights in a revised EPUB and check each match before saving a marked copy.** Everything runs in your browser.
+
+[Quick start](#quick-start) · [Download sample files](examples/README.md) · [简体中文](README.zh-CN.md)
+
+[![Two candidate locations for a highlight, with the old and revised passages side by side](docs/media/review.png)](docs/media/review.gif)
+
+[Watch the 12-second demo](docs/media/review.gif) · [See the confirmed result and download options](docs/media/export.png)
 
 ## Quick start
 
@@ -18,6 +24,12 @@ Open the local URL printed by Vite, usually `http://localhost:5173`, and choose 
 Choose **Marked EPUB copy** to download a copy of the revised edition with the three selected passages highlighted. **HTML report** records all four results, including the removed passage.
 
 Use the [example files](examples/README.md) to try the same comparison through the three file inputs.
+
+## When to use LeafRelink
+
+You have a corrected edition of a book and a set of highlights from the earlier one. LeafRelink shows the original context, lists candidate passages in the revision and keeps missing entries in the report. In the sample, the sentence about the lantern appears twice. The note about the bell identifies the second location.
+
+[Calibre](https://manual.calibre-ebook.com/viewer.html) stores highlights and notes with EPUBs. [Foliate](https://github.com/johnfactotum/foliate) and [Thorium Reader](https://github.com/edrlab/thorium-reader) provide reading and annotation tools. LeafRelink focuses on reviewing a specific pair of editions and producing a separate copy and an audit trail.
 
 ## Compare your own books
 
@@ -36,6 +48,30 @@ Use the [example files](examples/README.md) to try the same comparison through t
 LeafRelink reads **reflowable, readable EPUBs** and a single book's highlights. Text matching tolerates Unicode composition and white-space differences. Rewritten passages can remain unmatched. Protected or fixed-layout books are unsupported. Signed EPUBs and books with detected active content or remote resources can still yield review reports when readable. They cannot produce a marked copy.
 
 Files and comparisons are processed in memory on your device. LeafRelink stores your language and theme selection in browser storage. The full reports contain excerpts and notes, so use the counts-only JSON when you want to share results without quoting your books.
+
+## How matching works
+
+1. [The EPUB reader](src/epub.ts) uses ZIP.js to read the package and follow the spine. [The JSON importer](src/annotations.ts) extracts each passage and its optional note and chapter.
+2. [A Web Worker](src/match-worker.ts) searches normalized text within paragraphs. A reliable match needs a unique occurrence in each edition, at least 12 letters or digits and matching context. Repeated or short passages need review.
+3. [The mark writer](src/mark.ts) maps selected passages back to XHTML text nodes. Overlapping selections share a mark, while [the report](src/report.ts) retains each decision.
+
+## FAQ
+
+**Can I use my own list of passages?** Save a UTF-8 JSON file with this structure. Each entry may also have a `note` and a `chapter`.
+
+```json
+{
+  "format": "leafrelink-highlights",
+  "version": 1,
+  "entries": [{ "text": "The tide ledger belongs beside the west window." }]
+}
+```
+
+**Why is a highlight missing?** The revised edition may have removed or rewritten the passage. Check the source edition and the exact wording. A selection spanning multiple paragraphs may also need to be split.
+
+**Where are the marks saved?** The copy contains styled text in the book itself. Keep the report for notes and decisions. Reader themes can affect how the marks appear.
+
+**What are the file limits?** Each EPUB can be up to 64 MiB compressed and 256 MiB unpacked, with up to 10,000 entries, 8 MiB per chapter and 16 MiB of extracted text. The highlights file can contain up to 2,000 entries within 4 MiB.
 
 ## Compatibility
 
@@ -71,6 +107,10 @@ The browser tests run the sample, review decisions, download and inspect the fil
 ## Contributing
 
 See [the contribution guide](CONTRIBUTING.md), [change history](CHANGELOG.md) and [security policy](SECURITY.md).
+
+## Roadmap
+
+Validate device exports from additional KOReader versions, check mark visibility in more desktop readers and investigate a portable way to restore review decisions across sessions.
 
 ## License
 
