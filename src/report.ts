@@ -1,5 +1,5 @@
 import type { Location, Match } from './matching.ts';
-import { countStatuses, labels, reasons, reviewStatus, selectedIndex, type Decision, type ReviewStatus } from './review.ts';
+import { countStatuses, labels, overlappingHighlights, reasons, reviewStatus, selectedIndex, selectedLocations, type Decision, type ReviewStatus } from './review.ts';
 
 export interface EditionTitles {
   previous: string;
@@ -12,6 +12,7 @@ function reportLocation({ chapter, path, paragraph, offset, before, after }: Loc
 }
 
 export function createReport(titles: EditionTitles, matches: readonly Match[], decisions: ReadonlyMap<number, Decision>) {
+  const overlapping = overlappingHighlights(selectedLocations(matches, decisions));
   return {
     format: 'leafrelink-review',
     version: 1,
@@ -30,6 +31,7 @@ export function createReport(titles: EditionTitles, matches: readonly Match[], d
         source: match.source.map(reportLocation),
         targets: match.targets.map(reportLocation),
         selectedTarget: selectedIndex(match, decision),
+        mergedMark: overlapping.has(match.highlight.id),
       };
     }),
   };
@@ -63,6 +65,7 @@ export function reportHtml(report: ReturnType<typeof createReport>): string {
       <p>${labels[initialStatus]} on comparison. ${reasons[reason]}</p>
       <blockquote>${escapeHtml(highlight.text || 'No text in this entry.')}</blockquote>
       ${highlight.note ? `<p class="note"><strong>Note</strong> ${escapeHtml(highlight.note)}</p>` : ''}
+      ${entry.mergedMark ? '<p>The EPUB copy combines this mark with overlapping highlights.</p>' : ''}
       <div class="locations">
         <div><h3>Previous edition</h3><p>${sourceCount} found</p>${locationDetails(source[0])}</div>
         <div><h3>Revised edition</h3><p>${targetCount} found · ${selectedTarget === null ? 'No selection' : `Candidate ${selectedTarget + 1} selected`}</p>${target ? locationDetails(target) : ''}</div>

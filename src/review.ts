@@ -1,4 +1,4 @@
-import type { Match, MatchReason, MatchStatus } from './matching.ts';
+import type { Location, Match, MatchReason, MatchStatus } from './matching.ts';
 
 export type Decision = number | 'skipped';
 export type ReviewStatus = MatchStatus | 'confirmed' | 'skipped';
@@ -26,6 +26,36 @@ export function reviewStatus(match: Match, decision: Decision | undefined): Revi
 export function selectedIndex(match: Match, decision: Decision | undefined): number | null {
   if (typeof decision === 'number') return decision;
   return decision === undefined && match.status === 'located' ? 0 : null;
+}
+
+export function selectedLocations(matches: readonly Match[], decisions: ReadonlyMap<number, Decision>) {
+  const selected: Array<{ id: number; location: Location }> = [];
+  for (const match of matches) {
+    const { id } = match.highlight;
+    const index = selectedIndex(match, decisions.get(id));
+    if (index !== null) selected.push({ id, location: match.targets[index] });
+  }
+  return selected;
+}
+
+export function overlappingHighlights(selected: ReturnType<typeof selectedLocations>) {
+  const sorted = [...selected].sort((a, b) => a.location.path.localeCompare(b.location.path)
+    || a.location.paragraph - b.location.paragraph || a.location.offset - b.location.offset);
+  const overlapping = new Set<number>();
+  let previous: typeof sorted[number] | undefined;
+  let end = 0;
+  for (const current of sorted) {
+    const { path, paragraph, offset, text } = current.location;
+    const nextEnd = offset + text.length;
+    if (previous?.location.path === path && previous.location.paragraph === paragraph && offset < end) {
+      overlapping.add(previous.id);
+      overlapping.add(current.id);
+      if (nextEnd <= end) continue;
+    }
+    previous = current;
+    end = nextEnd;
+  }
+  return overlapping;
 }
 
 export function countStatuses(matches: readonly Match[], decisions: ReadonlyMap<number, Decision>) {

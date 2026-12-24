@@ -56,9 +56,14 @@
         </div>
         <section class="exports" aria-labelledby="export-heading">
           <h3 id="export-heading">Download review</h3>
+          <p id="epub-selection"></p>
+          <div class="actions">
+            <button type="button" id="download-epub" aria-describedby="epub-selection">Marked EPUB copy</button>
+          </div>
+          <p id="epub-status" role="status"></p>
           <p>HTML and review JSON include passages and notes. The summary contains only counts.</p>
           <div class="actions">
-            <button type="button" id="download-html">HTML report</button>
+            <button type="button" id="download-html" class="secondary">HTML report</button>
             <button type="button" id="download-review" class="secondary">Review JSON</button>
             <button type="button" id="download-summary" class="secondary">Counts-only JSON</button>
           </div>

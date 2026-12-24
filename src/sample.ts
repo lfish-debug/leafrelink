@@ -3,7 +3,7 @@ import { TextReader, Uint8ArrayWriter, ZipWriter } from '@zip.js/zip.js';
 const kept = 'The tide ledger belongs beside the west window.';
 const repeated = 'The lantern marks the beginning of the crossing.';
 const removed = 'Every spring the ferryman repaints the iron gate.';
-const inline = 'The current turns beneath the stone bridge.';
+const inline = 'The current turns beneath the stone bridge near the café.';
 const title = 'A Field Guide to the Ferry';
 const container = '<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0">'
   + '<rootfiles><rootfile full-path="book/package.opf" media-type="application/oebps-package+xml"/></rootfiles></container>';
@@ -12,9 +12,9 @@ async function sampleBook(revised: boolean): Promise<File> {
   const writer = new ZipWriter(new Uint8ArrayWriter(), { useWebWorkers: false, extendedTimestamp: false });
   const chapters = revised ? [
     { file: 'south-bank.xhtml', title: 'South Bank', body: `<p>Before dawn, travelers wait in pairs. ${repeated}</p>` },
-    { file: 'crossing.xhtml', title: 'The Crossing', body: `<p>${kept}</p><p>After the bell, the deckhand lifts the rope. ${repeated}</p><p>The current turns <em>beneath the stone</em> bridge.</p>` },
+    { file: 'crossing.xhtml', title: 'The Crossing', body: `<p>${kept}</p><p>After the bell, the deckhand lifts the rope. ${repeated}</p><p>The current turns <em>beneath the stone</em> bridge near the cafe\u0301.</p>` },
   ] : [
-    { file: 'river.xhtml', title: 'The River', body: `<p>${kept}</p><p>The current turns <em>beneath the stone</em> bridge.</p>` },
+    { file: 'river.xhtml', title: 'The River', body: `<p>${kept}</p><p>The current turns <em>beneath the stone</em> bridge near the café.</p>` },
     { file: 'departure.xhtml', title: 'Departure', body: `<p>After the bell, the deckhand lifts the rope. ${repeated}</p><p>${removed}</p>` },
   ];
   await writer.add('mimetype', new TextReader('application/epub+zip'), { level: 0, dataDescriptor: false });

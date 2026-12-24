@@ -92,3 +92,13 @@ test('escapes imported text in an offline HTML report and supports empty reports
   assert.match(html, /default-src 'none'/);
   assert.match(reportHtml(createReport(report.editions, [], new Map())), /contains no highlights/);
 });
+
+test('identifies overlapping selected highlights in the exported review', () => {
+  const matches = matchHighlights(chapter([quote]), chapter([quote]), [
+    { id: 1, text: quote },
+    { id: 2, text: 'beyond the iron gates.' },
+  ]);
+  const titles = { previous: 'First', revised: 'Second' };
+  assert.deepEqual(createReport(titles, matches, new Map()).entries.map(entry => entry.mergedMark), [true, true]);
+  assert.deepEqual(createReport(titles, matches, new Map([[1, 'skipped']])).entries.map(entry => entry.mergedMark), [false, false]);
+});

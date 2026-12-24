@@ -1,8 +1,8 @@
 import { readHighlights } from './annotations.ts';
-import { readEdition } from './epub.ts';
+import { createMarkedEdition, readEdition } from './epub.ts';
 import type { Location, Match } from './matching.ts';
 import { createReport, createSummary, reportHtml, type EditionTitles } from './report.ts';
-import { countStatuses, labels, reasons, reviewStatus, type Decision, type ReviewStatus } from './review.ts';
+import { countStatuses, labels, reasons, reviewStatus, selectedLocations, type Decision, type ReviewStatus } from './review.ts';
 import { loadSample } from './sample.ts';
 
 const form = document.querySelector<HTMLFormElement>('#imports')!;
@@ -18,10 +18,15 @@ const filter = document.querySelector<HTMLSelectElement>('#filter')!;
 const results = document.querySelector<HTMLUListElement>('#results')!;
 const evidence = document.querySelector<HTMLElement>('#evidence')!;
 const downloadStatus = document.querySelector<HTMLParagraphElement>('#download-status')!;
+const epubSelection = document.querySelector<HTMLParagraphElement>('#epub-selection')!;
+const epubStatus = document.querySelector<HTMLParagraphElement>('#epub-status')!;
+const epubButton = document.querySelector<HTMLButtonElement>('#download-epub')!;
 
 const decisions = new Map<number, Decision>();
 let matches: Match[] = [];
 let editions: EditionTitles | undefined;
+let revisedBook: File | undefined;
+let exportJob: AbortController | undefined;
 let selected: number | undefined;
 let active: AbortController | undefined;
 
@@ -106,6 +111,11 @@ function renderEvidence(match: Match) {
 function render(focus = false) {
   const visible = matches.filter(match => filter.value === 'all' || stateOf(match) === filter.value);
   const distribution = countStatuses(matches, decisions);
+  const selectedCount = distribution.located + distribution.confirmed;
+  epubButton.disabled = !!exportJob || selectedCount === 0;
+  epubSelection.textContent = selectedCount > 0
+    ? `${selectedCount} highlights will appear as visible marks in the revised book.`
+    : 'Confirm a passage to download a marked EPUB.';
   counts.textContent = matches.length
     ? (Object.keys(labels) as ReviewStatus[]).filter(key => distribution[key] > 0).map(key => {
         const count = distribution[key];
@@ -141,10 +151,13 @@ function busy(value: boolean) {
 
 function reset() {
   active?.abort();
+  exportJob?.abort();
+  exportJob = undefined;
   active = undefined;
   decisions.clear();
   matches = [];
   editions = undefined;
+  revisedBook = undefined;
   selected = undefined;
   workspace.hidden = true;
   evidence.replaceChildren();
@@ -152,6 +165,7 @@ function reset() {
   errors.hidden = true;
   status.textContent = '';
   downloadStatus.textContent = '';
+  epubStatus.textContent = '';
   busy(false);
 }
 
@@ -200,6 +214,7 @@ async function compare(getFiles: () => Promise<[File, File, File]>) {
     signal.throwIfAborted();
     filter.value = 'all';
     editions = { previous: previous.title, revised: revised.title };
+    revisedBook = revisedFile;
     workspace.hidden = false;
     status.textContent = `${previous.title} → ${revised.title}`;
     render();
@@ -216,21 +231,49 @@ async function compare(getFiles: () => Promise<[File, File, File]>) {
   }
 }
 
-function download(body: string, mediaType: string, filename: string) {
+function saveFile(blob: Blob, filename: string) {
   const link = node('a');
-  const url = URL.createObjectURL(new Blob([body], { type: `${mediaType};charset=utf-8` }));
+  const url = URL.createObjectURL(blob);
   link.href = url;
   link.download = filename;
   document.body.append(link);
   link.click();
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+}
+
+function download(body: string, mediaType: string, filename: string) {
+  saveFile(new Blob([body], { type: `${mediaType};charset=utf-8` }), filename);
   downloadStatus.textContent = `Download requested for ${filename}.`;
 }
 
 function json(value: unknown) {
   return `${JSON.stringify(value, null, 2)}\n`;
 }
+
+epubButton.addEventListener('click', async () => {
+  if (!revisedBook || exportJob) return;
+  const locations = selectedLocations(matches, decisions).map(({ location }) => location);
+  if (!locations.length) return;
+  const controller = new AbortController();
+  exportJob = controller;
+  epubButton.disabled = true;
+  epubStatus.textContent = 'Preparing the marked EPUB…';
+  try {
+    const copy = await createMarkedEdition(revisedBook, locations, controller.signal);
+    controller.signal.throwIfAborted();
+    saveFile(copy, 'leafrelink-marked.epub');
+    epubStatus.textContent = 'Download requested for leafrelink-marked.epub.';
+  } catch (error) {
+    if (!controller.signal.aborted) epubStatus.textContent = errorText(error);
+  } finally {
+    if (exportJob === controller) {
+      exportJob = undefined;
+      const distribution = countStatuses(matches, decisions);
+      epubButton.disabled = distribution.located + distribution.confirmed === 0;
+    }
+  }
+});
 
 document.querySelector('#download-html')!.addEventListener('click', () => {
   if (editions) download(reportHtml(createReport(editions, matches, decisions)), 'text/html', 'leafrelink-review.html');
