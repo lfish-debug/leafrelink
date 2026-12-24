@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Review where your highlights belong in a revised EPUB, entirely in your browser.">
+    <link rel="stylesheet" href="/src/style.css">
+    <title>LeafRelink — EPUB highlight review</title>
+  </head>
+  <body>
+    <header class="masthead"><div class="shell">
+      <span class="brand">LeafRelink</span>
+      <span class="privacy">Files stay in your browser</span>
+    </div></header>
+    <main class="shell">
+      <section class="intro">
+        <h1>Find your highlights in a revised EPUB</h1>
+        <p>Open both editions and your KOReader highlights. Review the old and new passages side by side.</p>
+        <button id="sample" type="button">Try the sample</button>
+      </section>
+      <form id="imports">
+        <div class="file-grid">
+          <label>Previous EPUB <input name="previous" type="file" accept=".epub,application/epub+zip" required></label>
+          <label>Revised EPUB <input name="revised" type="file" accept=".epub,application/epub+zip" required></label>
+          <label>Highlights JSON <input name="highlights" type="file" accept=".json,application/json" required></label>
+        </div>
+        <details><summary>Export highlights from KOReader</summary>
+          <p>While reading the previous edition, open <strong>Export highlights and notes</strong>, enable JSON under <strong>Choose formats and services</strong>, then export from the current book.</p>
+        </details>
+        <button type="submit">Compare editions</button>
+        <button id="cancel" type="button" hidden>Cancel</button>
+      </form>
+      <p id="status" role="status"></p>
+      <p id="errors" role="alert" hidden></p>
+      <section id="workspace" class="workspace" aria-label="Highlight review" hidden>
+        <header class="workspace-heading">
+          <h2>Review highlights</h2>
+          <p id="counts"></p>
+        </header>
+        <div class="review-grid">
+          <nav aria-label="Highlights">
+            <label for="filter">Show</label>
+            <select id="filter">
+              <option value="all">All highlights</option>
+              <option value="review">Needs review</option>
+              <option value="located">Reliable match</option>
+              <option value="confirmed">Confirmed</option>
+              <option value="missing">Missing</option>
+              <option value="unverified">Source unverified</option>
+              <option value="skipped">Skipped</option>
+            </select>
+            <ul id="results" class="results"></ul>
+          </nav>
+          <article id="evidence" aria-label="Selected highlight"></article>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

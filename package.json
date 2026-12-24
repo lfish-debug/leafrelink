@@ -1,0 +1,25 @@
+{
+  "name": "leafrelink",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Review and carry your highlights from one EPUB edition to another, entirely in your browser.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run check && vite build",
+    "check": "tsc --noEmit",
+    "test": "node --test test/core.test.ts",
+    "test:browser": "node --test test/browser.test.ts"
+  },
+  "dependencies": {
+    "@zip.js/zip.js": "2.28.1"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.5"
+  }
+}
