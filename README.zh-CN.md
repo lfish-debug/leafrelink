@@ -1,16 +1,18 @@
 # <img src="public/leafrelink.png" width="40" alt=""> LeafRelink
 
-[![MIT 协议](docs/media/mit.png)](LICENSE) [![Node.js 24](docs/media/node.png)](package.json)
+[![MIT 协议](docs/media/mit.png)](LICENSE) [![Node.js 24](docs/media/node.png)](package.json) [![持续集成](https://github.com/lfish-debug/leafrelink/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lfish-debug/leafrelink/actions/workflows/ci.yml)
 
 **在新版 EPUB 中找回高亮，逐条核对位置，再保存带标记的副本。** 全程在浏览器中完成。
 
-[快速开始](#快速开始) · [下载示例文件](examples/README.md) · [English](README.md)
+[在线体验](https://lfish-debug.github.io/leafrelink/) · [快速开始](#快速开始) · [下载示例文件](examples/README.md) · [English](README.md)
 
 [![中文深色界面中已确认的高亮及新旧版对照](docs/media/review-zh.png)](docs/media/review.gif)
 
 [观看 12 秒操作演示](docs/media/review.gif) · [查看两处候选的对照截图](docs/media/review.png)
 
 ## 快速开始
+
+打开[在线演示](https://lfish-debug.github.io/leafrelink/)，在页面顶部选择 **简体中文**，点击 **试用示例**。也可以在本机运行。
 
 安装 Node.js 24 和 npm 后，在项目目录运行：
 

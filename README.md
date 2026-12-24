@@ -1,16 +1,18 @@
 # <img src="public/leafrelink.png" width="40" alt=""> LeafRelink
 
-[![MIT License](docs/media/mit.png)](LICENSE) [![Node.js 24](docs/media/node.png)](package.json)
+[![MIT License](docs/media/mit.png)](LICENSE) [![Node.js 24](docs/media/node.png)](package.json) [![CI](https://github.com/lfish-debug/leafrelink/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lfish-debug/leafrelink/actions/workflows/ci.yml)
 
 **Find your highlights in a revised EPUB and check each match before saving a marked copy.** Everything runs in your browser.
 
-[Quick start](#quick-start) · [Download sample files](examples/README.md) · [简体中文](README.zh-CN.md)
+[Try LeafRelink online](https://lfish-debug.github.io/leafrelink/) · [Quick start](#quick-start) · [Download sample files](examples/README.md) · [简体中文](README.zh-CN.md)
 
 [![Two candidate locations for a highlight, with the old and revised passages side by side](docs/media/review.png)](docs/media/review.gif)
 
 [Watch the 12-second demo](docs/media/review.gif) · [See the confirmed result and download options](docs/media/export.png)
 
 ## Quick start
+
+Open the [online demo](https://lfish-debug.github.io/leafrelink/) and choose **Try the sample**. For a local copy, run the following commands.
 
 From the project folder, with Node.js 24 and npm installed:
 
