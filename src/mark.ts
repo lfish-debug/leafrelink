@@ -1,3 +1,4 @@
+import { AppError } from './i18n.ts';
 import { normalizeText } from './matching.ts';
 
 export interface MarkRange {
@@ -53,7 +54,7 @@ export function markParagraph(pieces: readonly (CharacterData | string)[], marks
     const end = offset + text.length;
     if (!text || offset < 0 || normalized.slice(offset, end) !== text
         || splitsSurrogate(normalized, offset) || splitsSurrogate(normalized, end)) {
-      throw new Error('A selected passage no longer matches.');
+      throw new AppError('errNoLongerMatches');
     }
     const previous = spans.at(-1);
     if (previous && offset < previous.end) previous.end = Math.max(previous.end, end);
@@ -66,7 +67,7 @@ export function markParagraph(pieces: readonly (CharacterData | string)[], marks
     const rawEnd = offsets.get(end);
     if (rawStart === undefined || rawEnd === undefined
         || normalizeText(raw.slice(rawStart, rawEnd)) !== normalized.slice(start, end)) {
-      throw new Error('A selected passage cannot be marked without splitting a character.');
+      throw new AppError('errSplitCharacter');
     }
     return { start: rawStart, end: rawEnd };
   });

@@ -1,8 +1,9 @@
 import { readHighlights } from './annotations.ts';
 import { createMarkedEdition, readEdition } from './epub.ts';
+import { AppError, translate, type Locale, type Message, type MessageValues } from './i18n.ts';
 import type { Location, Match } from './matching.ts';
 import { createReport, createSummary, reportHtml, type EditionTitles } from './report.ts';
-import { countStatuses, labels, reasons, reviewStatus, selectedLocations, type Decision, type ReviewStatus } from './review.ts';
+import { countStatuses, reviewStatuses, reviewStatus, selectedLocations, type Decision, type ReviewStatus } from './review.ts';
 import { loadSample } from './sample.ts';
 
 const form = document.querySelector<HTMLFormElement>('#imports')!;
@@ -21,14 +22,67 @@ const downloadStatus = document.querySelector<HTMLParagraphElement>('#download-s
 const epubSelection = document.querySelector<HTMLParagraphElement>('#epub-selection')!;
 const epubStatus = document.querySelector<HTMLParagraphElement>('#epub-status')!;
 const epubButton = document.querySelector<HTMLButtonElement>('#download-epub')!;
+const language = document.querySelector<HTMLSelectElement>('#language')!;
+const theme = document.querySelector<HTMLSelectElement>('#theme')!;
+const prefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+const notices = new Map<HTMLElement, () => string>();
 
 const decisions = new Map<number, Decision>();
 let matches: Match[] = [];
-let editions: EditionTitles | undefined;
+let editions: Partial<EditionTitles> | undefined;
 let revisedBook: File | undefined;
 let exportJob: AbortController | undefined;
 let selected: number | undefined;
+let previewCandidate = 0;
 let active: AbortController | undefined;
+
+function readPreference(name: string): string | null {
+  try {
+    return localStorage.getItem(`leafrelink-${name}`);
+  } catch {
+    return null;
+  }
+}
+
+function savePreference(name: string, value: string) {
+  try {
+    localStorage.setItem(`leafrelink-${name}`, value);
+  } catch {
+    // Preferences can still be used for the current page if storage is blocked.
+  }
+}
+
+language.value = readPreference('language') === 'zh-CN' ? 'zh-CN' : 'en';
+const preferredTheme = readPreference('theme');
+theme.value = preferredTheme === 'light' || preferredTheme === 'dark' ? preferredTheme : 'system';
+let locale: Locale = language.value === 'zh-CN' ? 'zh-CN' : 'en';
+
+function msg(key: Message, values?: MessageValues) {
+  return translate(locale, key, values);
+}
+
+function notice(element: HTMLElement, getText?: () => string) {
+  if (getText) notices.set(element, getText);
+  else notices.delete(element);
+  element.textContent = getText?.() ?? '';
+}
+
+function applyLanguage() {
+  document.documentElement.lang = locale;
+  document.title = msg('title');
+  for (const element of document.querySelectorAll<HTMLElement>('[data-message]')) {
+    element.textContent = msg(element.dataset.message as Message);
+  }
+  for (const element of document.querySelectorAll<HTMLElement>('[data-label]')) {
+    element.setAttribute('aria-label', msg(element.dataset.label as Message));
+  }
+  for (const [element, getText] of notices) element.textContent = getText();
+  if (!workspace.hidden) render();
+}
+
+function applyTheme() {
+  document.documentElement.dataset.theme = theme.value === 'system' ? (prefersDark.matches ? 'dark' : 'light') : theme.value;
+}
 
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, className?: string) {
   const element = document.createElement(tag);
@@ -50,24 +104,24 @@ function excerpt(location: Location) {
 function renderEvidence(match: Match) {
   const { highlight, source, targets, sourceCount, targetCount } = match;
   const decision = decisions.get(highlight.id);
-  const selectedTarget = typeof decision === 'number' ? decision : 0;
-  const heading = node('h3', `Highlight ${highlight.id}`);
-  const badge = node('span', labels[stateOf(match)], `badge ${stateOf(match)}`);
-  const explanation = node('p', reasons[match.reason], 'reason');
+  const selectedTarget = typeof decision === 'number' ? decision : previewCandidate;
+  const heading = node('h3', msg('highlight', { n: highlight.id }));
+  const badge = node('span', msg(stateOf(match)), `badge ${stateOf(match)}`);
+  const explanation = node('p', msg(`reason-${match.reason}`), 'reason');
   const sides = node('div', undefined, 'evidence-grid');
   const previous = node('section');
-  previous.append(node('h4', 'Previous edition'));
-  previous.append(source[0] ? node('p', source[0].chapter, 'chapter') : node('p', 'Source location unavailable.', 'chapter'));
-  previous.append(source[0] ? excerpt(source[0]) : node('p', highlight.text || 'No text in this entry.', 'excerpt'));
+  previous.append(node('h4', msg('previous')));
+  previous.append(node('p', source[0]?.chapter ?? msg('noSource'), 'chapter'));
+  previous.append(source[0] ? excerpt(source[0]) : node('p', highlight.text || msg('noText'), 'excerpt'));
   if (highlight.note) previous.append(node('p', highlight.note, 'note'));
-  if (sourceCount > 1) previous.append(node('p', `${sourceCount} possible source locations.`, 'chapter'));
+  if (sourceCount > 1) previous.append(node('p', msg('sourceCount', { n: sourceCount }), 'chapter'));
 
   const revised = node('section');
-  revised.append(node('h4', 'Revised edition'));
+  revised.append(node('h4', msg('revised')));
   let targetSelect: HTMLSelectElement | undefined;
   if (targets.length) {
     targetSelect = node('select');
-    targetSelect.setAttribute('aria-label', 'Candidate location');
+    targetSelect.setAttribute('aria-label', msg('candidate'));
     targets.forEach((target, index) => {
       const option = node('option', `${index + 1}. ${target.chapter}`);
       option.value = String(index);
@@ -80,25 +134,28 @@ function renderEvidence(match: Match) {
       preview.replaceChildren(node('p', target.chapter, 'chapter'), excerpt(target));
     }
     showTarget();
-    targetSelect.addEventListener('change', showTarget);
+    targetSelect.addEventListener('change', () => {
+      previewCandidate = Number(targetSelect!.value);
+      showTarget();
+    });
     if (targets.length > 1 && decision === undefined) revised.append(targetSelect);
     revised.append(preview);
-    if (targetCount > targets.length) revised.append(node('p', `Showing the first ${targets.length} of ${targetCount} matches.`, 'chapter'));
+    if (targetCount > targets.length) revised.append(node('p', msg('limit', { n: targets.length, total: targetCount }), 'chapter'));
   } else {
-    revised.append(node('p', 'No matching passage.', 'chapter'));
+    revised.append(node('p', msg('noMatch'), 'chapter'));
   }
   sides.append(previous, revised);
 
   const actions = node('div', undefined, 'actions');
   if (targetSelect && sourceCount > 0 && decision === undefined) {
-    const confirm = node('button', 'Confirm location');
+    const confirm = node('button', msg('confirm'));
     confirm.addEventListener('click', () => {
       decisions.set(highlight.id, Number(targetSelect!.value));
       render(true);
     });
     actions.append(confirm);
   }
-  const skip = node('button', decision === undefined ? 'Skip' : 'Reset decision', 'secondary');
+  const skip = node('button', msg(decision === undefined ? 'skip' : 'reset'), 'secondary');
   skip.addEventListener('click', () => {
     if (decision === undefined) decisions.set(highlight.id, 'skipped');
     else decisions.delete(highlight.id);
@@ -114,24 +171,26 @@ function render(focus = false) {
   const selectedCount = distribution.located + distribution.confirmed;
   epubButton.disabled = !!exportJob || selectedCount === 0;
   epubSelection.textContent = selectedCount > 0
-    ? `${selectedCount} highlights will appear as visible marks in the revised book.`
-    : 'Confirm a passage to download a marked EPUB.';
+    ? msg(selectedCount === 1 ? 'oneMark' : 'marks', { n: selectedCount })
+    : msg('noMarks');
   counts.textContent = matches.length
-    ? (Object.keys(labels) as ReviewStatus[]).filter(key => distribution[key] > 0).map(key => {
+    ? reviewStatuses.filter(key => distribution[key] > 0).map(key => {
         const count = distribution[key];
-        const label = key === 'located' && count > 1 ? 'reliable matches' : labels[key].toLowerCase();
-        return `${count} ${label}`;
+        if (count === 1 && (key === 'located' || key === 'review')) return msg(`count-${key}-one`);
+        return msg(`count-${key}`, { n: count });
       }).join(' · ')
-    : 'The file contains no highlights.';
+    : msg('noHighlights');
   const chosen = visible.find(match => match.highlight.id === selected) ?? visible[0];
+  if (chosen?.highlight.id !== selected) previewCandidate = 0;
   selected = chosen?.highlight.id;
   results.replaceChildren(...visible.map(match => {
     const item = node('li');
     const button = node('button', undefined, 'result');
     button.setAttribute('aria-pressed', String(match === chosen));
-    button.append(node('span', labels[stateOf(match)], `badge ${stateOf(match)}`),
-      node('span', match.highlight.text || `Highlight ${match.highlight.id}`, 'result-text'));
+    button.append(node('span', msg(stateOf(match)), `badge ${stateOf(match)}`),
+      node('span', match.highlight.text || msg('highlight', { n: match.highlight.id }), 'result-text'));
     button.addEventListener('click', () => {
+      if (selected !== match.highlight.id) previewCandidate = 0;
       selected = match.highlight.id;
       render(true);
     });
@@ -139,7 +198,7 @@ function render(focus = false) {
     return item;
   }));
   if (chosen) renderEvidence(chosen);
-  else evidence.replaceChildren(node('p', 'No highlights in this view.'));
+  else evidence.replaceChildren(node('p', msg('noResults')));
   if (focus) results.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
 }
 
@@ -159,25 +218,34 @@ function reset() {
   editions = undefined;
   revisedBook = undefined;
   selected = undefined;
+  previewCandidate = 0;
   workspace.hidden = true;
   evidence.replaceChildren();
   results.replaceChildren();
   errors.hidden = true;
-  status.textContent = '';
-  downloadStatus.textContent = '';
-  epubStatus.textContent = '';
+  for (const element of [status, errors, downloadStatus, epubStatus]) notice(element);
   busy(false);
 }
 
 function errorText(error: unknown) {
-  return error instanceof Error ? error.message : 'The files could not be read.';
+  if (error instanceof AppError) return error.localized(locale);
+  return locale === 'en' && error instanceof Error ? error.message : msg('errRead');
 }
 
-async function inspect<T>(label: string, task: () => Promise<T>) {
+class ImportError extends Error {
+  readonly label: Message;
+
+  constructor(label: Message, cause: unknown) {
+    super(undefined, { cause });
+    this.label = label;
+  }
+}
+
+async function inspect<T>(label: Message, task: () => Promise<T>) {
   try {
     return await task();
   } catch (error) {
-    throw new Error(`${label}: ${errorText(error)}`);
+    throw new ImportError(label, error);
   }
 }
 
@@ -187,25 +255,25 @@ async function compare(getFiles: () => Promise<[File, File, File]>) {
   active = controller;
   busy(true);
   try {
-    status.textContent = 'Opening files…';
+    notice(status, () => msg('opening'));
     const [previousFile, revisedFile, highlightsFile] = await getFiles();
     const { signal } = controller;
     signal.throwIfAborted();
-    status.textContent = 'Reading the previous edition…';
-    const previous = await inspect('Previous EPUB', () => readEdition(previousFile, signal));
+    notice(status, () => msg('readingPrevious'));
+    const previous = await inspect('previousFile', () => readEdition(previousFile, signal));
     signal.throwIfAborted();
-    status.textContent = 'Reading the revised edition…';
-    const revised = await inspect('Revised EPUB', () => readEdition(revisedFile, signal));
+    notice(status, () => msg('readingRevised'));
+    const revised = await inspect('revisedFile', () => readEdition(revisedFile, signal));
     signal.throwIfAborted();
-    const highlights = await inspect('Highlights JSON', () => readHighlights(highlightsFile));
+    const highlights = await inspect('highlightsFile', () => readHighlights(highlightsFile));
     signal.throwIfAborted();
-    status.textContent = 'Matching passages…';
+    notice(status, () => msg('matching'));
     const worker = new Worker(new URL('./match-worker.ts', import.meta.url), { type: 'module' });
     try {
       matches = await new Promise<Match[]>((resolve, reject) => {
         signal.addEventListener('abort', () => reject(signal.reason), { once: true });
         worker.onmessage = (event: MessageEvent<Match[]>) => resolve(event.data);
-        worker.onerror = () => reject(new Error('The passage comparison could not finish.'));
+        worker.onerror = () => reject(new AppError('errMatching'));
         worker.postMessage({ previous: previous.chapters, revised: revised.chapters, highlights: highlights.entries });
       });
     } finally {
@@ -213,15 +281,18 @@ async function compare(getFiles: () => Promise<[File, File, File]>) {
     }
     signal.throwIfAborted();
     filter.value = 'all';
-    editions = { previous: previous.title, revised: revised.title };
+    const titles = { previous: previous.title, revised: revised.title };
+    editions = titles;
     revisedBook = revisedFile;
     workspace.hidden = false;
-    status.textContent = `${previous.title} → ${revised.title}`;
+    notice(status, () => `${titles.previous ?? msg('untitled')} → ${titles.revised ?? msg('untitled')}`);
     render();
   } catch (error) {
     if (active !== controller) return;
-    status.textContent = '';
-    errors.textContent = errorText(error);
+    notice(status);
+    notice(errors, () => error instanceof ImportError
+      ? msg('fileError', { file: msg(error.label), detail: errorText(error.cause) })
+      : errorText(error));
     errors.hidden = false;
   } finally {
     if (active === controller) {
@@ -244,11 +315,17 @@ function saveFile(blob: Blob, filename: string) {
 
 function download(body: string, mediaType: string, filename: string) {
   saveFile(new Blob([body], { type: `${mediaType};charset=utf-8` }), filename);
-  downloadStatus.textContent = `Download requested for ${filename}.`;
+  notice(downloadStatus, () => msg('downloaded', { name: filename }));
 }
 
 function json(value: unknown) {
   return `${JSON.stringify(value, null, 2)}\n`;
+}
+
+function reviewReport(outputLocale: Locale) {
+  if (!editions) return;
+  const untitled = translate(outputLocale, 'untitled');
+  return createReport({ previous: editions.previous ?? untitled, revised: editions.revised ?? untitled }, matches, decisions);
 }
 
 epubButton.addEventListener('click', async () => {
@@ -258,14 +335,14 @@ epubButton.addEventListener('click', async () => {
   const controller = new AbortController();
   exportJob = controller;
   epubButton.disabled = true;
-  epubStatus.textContent = 'Preparing the marked EPUB…';
+  notice(epubStatus, () => msg('marking'));
   try {
     const copy = await createMarkedEdition(revisedBook, locations, controller.signal);
     controller.signal.throwIfAborted();
     saveFile(copy, 'leafrelink-marked.epub');
-    epubStatus.textContent = 'Download requested for leafrelink-marked.epub.';
+    notice(epubStatus, () => msg('downloaded', { name: 'leafrelink-marked.epub' }));
   } catch (error) {
-    if (!controller.signal.aborted) epubStatus.textContent = errorText(error);
+    if (!controller.signal.aborted) notice(epubStatus, () => errorText(error));
   } finally {
     if (exportJob === controller) {
       exportJob = undefined;
@@ -276,10 +353,12 @@ epubButton.addEventListener('click', async () => {
 });
 
 document.querySelector('#download-html')!.addEventListener('click', () => {
-  if (editions) download(reportHtml(createReport(editions, matches, decisions)), 'text/html', 'leafrelink-review.html');
+  const report = reviewReport(locale);
+  if (report) download(reportHtml(report, locale), 'text/html', 'leafrelink-review.html');
 });
 document.querySelector('#download-review')!.addEventListener('click', () => {
-  if (editions) download(json(createReport(editions, matches, decisions)), 'application/json', 'leafrelink-review.json');
+  const report = reviewReport('en');
+  if (report) download(json(report), 'application/json', 'leafrelink-review.json');
 });
 document.querySelector('#download-summary')!.addEventListener('click', () => {
   if (editions) download(json(createSummary(matches, decisions)), 'application/json', 'leafrelink-summary.json');
@@ -296,6 +375,18 @@ form.addEventListener('submit', event => {
 sampleButton.addEventListener('click', () => void compare(loadSample));
 cancelButton.addEventListener('click', () => {
   reset();
-  status.textContent = 'Comparison canceled.';
+  notice(status, () => msg('canceled'));
 });
 filter.addEventListener('change', () => render());
+language.addEventListener('change', () => {
+  locale = language.value === 'zh-CN' ? 'zh-CN' : 'en';
+  savePreference('language', locale);
+  applyLanguage();
+});
+theme.addEventListener('change', () => {
+  savePreference('theme', theme.value);
+  applyTheme();
+});
+prefersDark.addEventListener('change', applyTheme);
+applyTheme();
+applyLanguage();

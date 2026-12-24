@@ -1,5 +1,6 @@
 import type { Location, Match } from './matching.ts';
-import { countStatuses, labels, overlappingHighlights, reasons, reviewStatus, selectedIndex, selectedLocations, type Decision, type ReviewStatus } from './review.ts';
+import { translate, type Locale, type Message, type MessageValues } from './i18n.ts';
+import { countStatuses, overlappingHighlights, reviewStatuses, reviewStatus, selectedIndex, selectedLocations, type Decision } from './review.ts';
 
 export interface EditionTitles {
   previous: string;
@@ -50,35 +51,35 @@ function escapeHtml(value: string): string {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
-function locationDetails(location: ReturnType<typeof reportLocation> | undefined) {
-  if (!location) return '<p>None</p>';
-  return `<p>${escapeHtml(location.chapter)} · Paragraph ${location.paragraph + 1}</p>
-    <p class="context">${escapeHtml(location.before)}<strong>[highlight]</strong>${escapeHtml(location.after)}</p>`;
+function locationDetails(locale: Locale, location: ReturnType<typeof reportLocation> | undefined) {
+  if (!location) return `<p>${translate(locale, 'reportNone')}</p>`;
+  return `<p>${escapeHtml(location.chapter)} · ${translate(locale, 'reportParagraph', { n: location.paragraph + 1 })}</p>
+    <p class="context">${escapeHtml(location.before)}<strong>${translate(locale, 'reportHighlight')}</strong>${escapeHtml(location.after)}</p>`;
 }
 
-export function reportHtml(report: ReturnType<typeof createReport>): string {
+export function reportHtml(report: ReturnType<typeof createReport>, locale: Locale = 'en'): string {
+  const msg = (key: Message, values?: MessageValues) => translate(locale, key, values);
   const items = report.entries.map(entry => {
     const { highlight, status, initialStatus, reason, source, sourceCount, targetCount, targets, selectedTarget } = entry;
     const target = selectedTarget === null ? undefined : targets[selectedTarget];
     return `<section>
-      <h2>Highlight ${highlight.id} · ${labels[status]}</h2>
-      <p>${labels[initialStatus]} on comparison. ${reasons[reason]}</p>
-      <blockquote>${escapeHtml(highlight.text || 'No text in this entry.')}</blockquote>
-      ${highlight.note ? `<p class="note"><strong>Note</strong> ${escapeHtml(highlight.note)}</p>` : ''}
-      ${entry.mergedMark ? '<p>The EPUB copy combines this mark with overlapping highlights.</p>' : ''}
+      <h2>${msg('highlight', { n: highlight.id })} · ${msg(status)}</h2>
+      <p>${msg('reportInitial', { status: msg(initialStatus), reason: msg(`reason-${reason}`) })}</p>
+      <blockquote>${escapeHtml(highlight.text || msg('noText'))}</blockquote>
+      ${highlight.note ? `<p class="note"><strong>${msg('reportNote')}</strong> ${escapeHtml(highlight.note)}</p>` : ''}
+      ${entry.mergedMark ? `<p>${msg('reportMerged')}</p>` : ''}
       <div class="locations">
-        <div><h3>Previous edition</h3><p>${sourceCount} found</p>${locationDetails(source[0])}</div>
-        <div><h3>Revised edition</h3><p>${targetCount} found · ${selectedTarget === null ? 'No selection' : `Candidate ${selectedTarget + 1} selected`}</p>${target ? locationDetails(target) : ''}</div>
+        <div><h3>${msg('previous')}</h3><p>${msg('reportFound', { n: sourceCount })}</p>${locationDetails(locale, source[0])}</div>
+        <div><h3>${msg('revised')}</h3><p>${msg('reportFound', { n: targetCount })} · ${selectedTarget === null ? msg('reportUnselected') : msg('reportSelected', { n: selectedTarget + 1 })}</p>${target ? locationDetails(locale, target) : ''}</div>
       </div>
     </section>`;
   });
-  const counts = (Object.keys(labels) as ReviewStatus[])
-    .map(status => `<li>${labels[status]} <strong>${report.counts[status]}</strong></li>`).join('');
+  const counts = reviewStatuses.map(status => `<li>${msg(status)} <strong>${report.counts[status]}</strong></li>`).join('');
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="${locale}"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LeafRelink review report</title>
+<title>${msg('reportTitle')}</title>
 <style>
   :root { color-scheme: light dark; font: 1rem/1.55 system-ui, sans-serif; }
   body { max-width: 65rem; margin: 2rem auto; padding: 0 1rem; overflow-wrap: anywhere; }
@@ -90,10 +91,10 @@ export function reportHtml(report: ReturnType<typeof createReport>): string {
   .locations { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1rem; margin-top: 1rem; }
   @media print { section { break-inside: avoid; } }
 </style></head><body><main>
-<h1>LeafRelink review report</h1>
+<h1>${msg('reportTitle')}</h1>
 <p>${escapeHtml(report.editions.previous)} → ${escapeHtml(report.editions.revised)}</p>
-<p>This report contains passages and notes from your files.</p>
+<p>${msg('reportNotice')}</p>
 <ul>${counts}</ul>
-${items.join('\n') || '<p>The file contains no highlights.</p>'}
+${items.join('\n') || `<p>${msg('noHighlights')}</p>`}
 </main></body></html>`;
 }

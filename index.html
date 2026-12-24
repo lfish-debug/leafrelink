@@ -11,61 +11,74 @@
   <body>
     <header class="masthead"><div class="shell">
       <span class="brand">LeafRelink</span>
-      <span class="privacy">Files stay in your browser</span>
+      <div class="header-controls">
+        <span class="privacy" data-message="privacy">Files stay in your browser</span>
+        <label for="language" data-message="language">Language</label>
+        <select id="language">
+          <option value="en" lang="en">English</option>
+          <option value="zh-CN" lang="zh-CN">简体中文</option>
+        </select>
+        <label for="theme" data-message="theme">Theme</label>
+        <select id="theme">
+          <option value="system" data-message="system">System</option>
+          <option value="light" data-message="light">Light</option>
+          <option value="dark" data-message="dark">Dark</option>
+        </select>
+      </div>
     </div></header>
     <main class="shell">
       <section class="intro">
-        <h1>Find your highlights in a revised EPUB</h1>
-        <p>Open both editions and your KOReader highlights. Review the old and new passages side by side.</p>
-        <button id="sample" type="button">Try the sample</button>
+        <h1 data-message="headline">Find your highlights in a revised EPUB</h1>
+        <p data-message="intro">Open both editions and your KOReader highlights. Review the old and new passages side by side.</p>
+        <button id="sample" type="button" data-message="sample">Try the sample</button>
       </section>
       <form id="imports">
         <div class="file-grid">
-          <label>Previous EPUB <input name="previous" type="file" accept=".epub,application/epub+zip" required></label>
-          <label>Revised EPUB <input name="revised" type="file" accept=".epub,application/epub+zip" required></label>
-          <label>Highlights JSON <input name="highlights" type="file" accept=".json,application/json" required></label>
+          <label><span data-message="previousFile">Previous EPUB</span><input name="previous" type="file" accept=".epub,application/epub+zip" required></label>
+          <label><span data-message="revisedFile">Revised EPUB</span><input name="revised" type="file" accept=".epub,application/epub+zip" required></label>
+          <label><span data-message="highlightsFile">Highlights JSON</span><input name="highlights" type="file" accept=".json,application/json" required></label>
         </div>
-        <details><summary>Export highlights from KOReader</summary>
-          <p>While reading the previous edition, open <strong>Export highlights and notes</strong>, enable JSON under <strong>Choose formats and services</strong>, then export from the current book.</p>
+        <details><summary data-message="exportHelp">Export highlights from KOReader</summary>
+          <p data-message="exportHelpSteps">Open the previous edition in KOReader. Under “Export highlights and notes”, enable JSON in “Choose formats and services”, then export from the current book.</p>
         </details>
-        <button type="submit">Compare editions</button>
-        <button id="cancel" type="button" hidden>Cancel</button>
+        <button type="submit" data-message="compare">Compare editions</button>
+        <button id="cancel" type="button" data-message="cancel" hidden>Cancel</button>
       </form>
       <p id="status" role="status"></p>
       <p id="errors" role="alert" hidden></p>
-      <section id="workspace" class="workspace" aria-label="Highlight review" hidden>
+      <section id="workspace" class="workspace" aria-labelledby="review-heading" hidden>
         <header class="workspace-heading">
-          <h2>Review highlights</h2>
+          <h2 id="review-heading" data-message="reviewHeading">Review highlights</h2>
           <p id="counts"></p>
         </header>
         <div class="review-grid">
-          <nav aria-label="Highlights">
-            <label for="filter">Show</label>
+          <nav aria-label="Highlights" data-label="results">
+            <label for="filter" data-message="show">Show</label>
             <select id="filter">
-              <option value="all">All highlights</option>
-              <option value="review">Needs review</option>
-              <option value="located">Reliable match</option>
-              <option value="confirmed">Confirmed</option>
-              <option value="missing">Missing</option>
-              <option value="unverified">Source unverified</option>
-              <option value="skipped">Skipped</option>
+              <option value="all" data-message="all">All highlights</option>
+              <option value="review" data-message="review">Needs review</option>
+              <option value="located" data-message="located">Reliable match</option>
+              <option value="confirmed" data-message="confirmed">Confirmed</option>
+              <option value="missing" data-message="missing">Missing</option>
+              <option value="unverified" data-message="unverified">Source unverified</option>
+              <option value="skipped" data-message="skipped">Skipped</option>
             </select>
             <ul id="results" class="results"></ul>
           </nav>
-          <article id="evidence" aria-label="Selected highlight"></article>
+          <article id="evidence" aria-label="Selected highlight" data-label="selectedHighlight"></article>
         </div>
         <section class="exports" aria-labelledby="export-heading">
-          <h3 id="export-heading">Download review</h3>
+          <h3 id="export-heading" data-message="downloadHeading">Download review</h3>
           <p id="epub-selection"></p>
           <div class="actions">
-            <button type="button" id="download-epub" aria-describedby="epub-selection">Marked EPUB copy</button>
+            <button type="button" id="download-epub" aria-describedby="epub-selection" data-message="epub">Marked EPUB copy</button>
           </div>
           <p id="epub-status" role="status"></p>
-          <p>HTML and review JSON include passages and notes. The summary contains only counts.</p>
+          <p data-message="reportPrivacy">HTML and review JSON include passages and notes. The summary contains only counts.</p>
           <div class="actions">
-            <button type="button" id="download-html" class="secondary">HTML report</button>
-            <button type="button" id="download-review" class="secondary">Review JSON</button>
-            <button type="button" id="download-summary" class="secondary">Counts-only JSON</button>
+            <button type="button" id="download-html" class="secondary" data-message="html">HTML report</button>
+            <button type="button" id="download-review" class="secondary" data-message="json">Review JSON</button>
+            <button type="button" id="download-summary" class="secondary" data-message="summary">Counts-only JSON</button>
           </div>
           <p id="download-status" role="status"></p>
         </section>

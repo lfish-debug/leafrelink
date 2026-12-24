@@ -1,3 +1,4 @@
+import { AppError } from './i18n.ts';
 import { BlobReader, BlobWriter, TextReader, Uint8ArrayReader, Uint8ArrayWriter, ZipReader, ZipWriter, type Entry, type FileEntry } from '@zip.js/zip.js';
 import type { ChapterText, Location } from './matching.ts';
 import { markParagraph, type MarkRange } from './mark.ts';
@@ -13,13 +14,13 @@ const BLOCK = new Set(['address', 'article', 'aside', 'blockquote', 'dd', 'div',
 const EXCLUDE = new Set(['audio', 'button', 'canvas', 'iframe', 'nav', 'object', 'script', 'select', 'style', 'template', 'textarea', 'video']);
 
 export interface Edition {
-  title: string;
+  title: string | undefined;
   chapters: ChapterText[];
 }
 
 async function readText(entry: FileEntry | undefined, path: string, maximum: number): Promise<string> {
-  if (!entry) throw new Error(`The EPUB is missing ${path}.`);
-  if (entry.uncompressedSize > maximum) throw new Error(`The EPUB entry ${path} is too large.`);
+  if (!entry) throw new AppError('errMissingEntry', { path });
+  if (entry.uncompressedSize > maximum) throw new AppError('errLargeEntry', { path });
 
   const decoder = new TextDecoder('utf-8', { fatal: true });
   const parts: string[] = [];
@@ -28,28 +29,28 @@ async function readText(entry: FileEntry | undefined, path: string, maximum: num
     write(bytes) {
       received += bytes.length;
       if (received > maximum || received > entry.uncompressedSize) {
-        throw new Error(`The EPUB entry ${path} exceeds its allowed size.`);
+        throw new AppError('errEntryLimit', { path });
       }
       parts.push(decoder.decode(bytes, { stream: true }));
     },
   }), { checkSignature: true, useWebWorkers: false });
-  if (received !== entry.uncompressedSize) throw new Error(`The EPUB entry ${path} is incomplete.`);
+  if (received !== entry.uncompressedSize) throw new AppError('errIncompleteEntry', { path });
   parts.push(decoder.decode());
   return parts.join('');
 }
 
 function parseXml(contents: string, label: string): Document {
   const plain = contents.replace(/^(\s*(?:<\?xml[^?]*\?>\s*)?)<!DOCTYPE\s+html\s*>/iu, '$1');
-  if (/<!DOCTYPE|<!ENTITY/iu.test(plain)) throw new Error(`Unsupported XML declaration in ${label}.`);
+  if (/<!DOCTYPE|<!ENTITY/iu.test(plain)) throw new AppError('errXmlDeclaration', { path: label });
   const document = new DOMParser().parseFromString(plain, 'application/xml');
   if (document.getElementsByTagNameNS('*', 'parsererror').length) {
-    throw new Error(`Invalid XML in ${label}.`);
+    throw new AppError('errXml', { path: label });
   }
   return document;
 }
 
 function packagePath(reference: string, from = ''): string {
-  const problem = () => new Error('The EPUB contains an invalid package path.');
+  const problem = () => new AppError('errPath');
   if (!reference || /^[a-z][a-z0-9+.-]*:/iu.test(reference) || /^[\/\\]/u.test(reference)
       || /[?#\\\u0000]/u.test(reference)) throw problem();
 
@@ -76,7 +77,7 @@ function packagePath(reference: string, from = ''): string {
 
 function chapterParagraphs(document: Document, path: string): Array<Array<CharacterData | string>> {
   const body = document.getElementsByTagNameNS(XHTML, 'body')[0];
-  if (!body) throw new Error(`No XHTML body was found in ${path}.`);
+  if (!body) throw new AppError('errBody', { path });
   const paragraphs: Array<Array<CharacterData | string>> = [];
   let pieces: Array<CharacterData | string> = [];
 
@@ -121,7 +122,7 @@ function paragraphValue(piece: CharacterData | string): string {
 }
 
 async function withArchive<T>(file: Blob, signal: AbortSignal | undefined, use: (entries: Map<string, Entry>) => Promise<T>) {
-  if (file.size > 64 * MIB) throw new Error('The EPUB exceeds 64 MiB.');
+  if (file.size > 64 * MIB) throw new AppError('errEpubSize');
   const reader = new ZipReader(new BlobReader(file), { strictness: 'strict', useWebWorkers: false });
   try {
     const entries = new Map<string, Entry>();
@@ -131,12 +132,12 @@ async function withArchive<T>(file: Blob, signal: AbortSignal | undefined, use: 
       signal?.throwIfAborted();
       totalSize += entry.uncompressedSize;
       if (++entryCount > 10_000 || totalSize > 256 * MIB) {
-        throw new Error('The EPUB exceeds the archive size or entry limit.');
+        throw new AppError('errArchiveLimit');
       }
-      if (entry.encrypted) throw new Error('Encrypted EPUB files are unsupported.');
+      if (entry.encrypted) throw new AppError('errEncrypted');
       const path = entry.directory ? entry.filename.replace(/\/$/u, '') : entry.filename;
       if (path.split('/').some(part => !part || part === '.' || part === '..') || /[\\\u0000]/u.test(path) || entries.has(path)) {
-        throw new Error('The EPUB contains ambiguous archive paths.');
+        throw new AppError('errAmbiguousPaths');
       }
       entries.set(path, entry);
     }
@@ -152,36 +153,36 @@ async function readPackage(entries: Map<string, Entry>) {
     return entry && !entry.directory ? entry : undefined;
   }
   const mimetype = await readText(file('mimetype'), 'mimetype', 64);
-  if (mimetype !== 'application/epub+zip') throw new Error('The file is not an EPUB.');
-  if (entries.has('META-INF/rights.xml')) throw new Error('Access-restricted EPUB files are unsupported.');
+  if (mimetype !== 'application/epub+zip') throw new AppError('errNotEpub');
+  if (entries.has('META-INF/rights.xml')) throw new AppError('errRestricted');
   const encryptionPath = 'META-INF/encryption.xml';
   if (entries.has(encryptionPath)) {
     const encryption = parseXml(await readText(file(encryptionPath), encryptionPath, MIB), 'encryption.xml');
     const methods = [...encryption.getElementsByTagNameNS('*', 'EncryptionMethod')];
     const fontAlgorithms = new Set(['http://www.idpf.org/2008/embedding', 'http://ns.adobe.com/pdf/enc#RC']);
     if (!methods.length || methods.some(method => !fontAlgorithms.has(method.getAttribute('Algorithm') ?? ''))) {
-      throw new Error('Access-restricted EPUB files are unsupported.');
+      throw new AppError('errRestricted');
     }
   }
 
   const container = parseXml(await readText(file('META-INF/container.xml'), 'container.xml', MIB), 'container.xml');
   const roots = container.getElementsByTagNameNS(OCF, 'rootfile');
-  if (roots.length !== 1) throw new Error('The EPUB must have one package reading order.');
+  if (roots.length !== 1) throw new AppError('errRoot');
   const opfPath = packagePath(roots[0].getAttribute('full-path') ?? '');
-  const packageDocument = parseXml(await readText(file(opfPath), opfPath, MIB), 'the EPUB package');
+  const packageDocument = parseXml(await readText(file(opfPath), opfPath, MIB), opfPath);
   if (packageDocument.documentElement.namespaceURI !== OPF || packageDocument.documentElement.localName !== 'package') {
-    throw new Error('The EPUB package is invalid.');
+    throw new AppError('errPackage');
   }
   const layout = [...packageDocument.getElementsByTagNameNS(OPF, 'meta')];
   if (layout.some(meta => meta.getAttribute('property') === 'rendition:layout'
-      && meta.textContent?.trim() === 'pre-paginated')) throw new Error('Fixed-layout EPUB files are unsupported.');
+      && meta.textContent?.trim() === 'pre-paginated')) throw new AppError('errFixedLayout');
   const manifest = packageDocument.getElementsByTagNameNS(OPF, 'manifest')[0];
   const spine = packageDocument.getElementsByTagNameNS(OPF, 'spine')[0];
-  if (!manifest || !spine) throw new Error('The EPUB is missing its manifest or reading order.');
+  if (!manifest || !spine) throw new AppError('errManifest');
   const items = new Map<string, Element>();
   for (const item of manifest.getElementsByTagNameNS(OPF, 'item')) {
     const id = item.getAttribute('id') ?? '';
-    if (!id || items.has(id)) throw new Error('The EPUB manifest has invalid or duplicate IDs.');
+    if (!id || items.has(id)) throw new AppError('errManifestIds');
     items.set(id, item);
   }
 
@@ -197,9 +198,9 @@ export async function readEdition(file: Blob, signal?: AbortSignal): Promise<Edi
     for (const reference of book.spine.getElementsByTagNameNS(OPF, 'itemref')) {
       signal?.throwIfAborted();
       const item = book.items.get(reference.getAttribute('idref') ?? '');
-      if (!item) throw new Error('The EPUB reading order references a missing item.');
+      if (!item) throw new AppError('errSpine');
       if (item.getAttribute('media-type') !== 'application/xhtml+xml') {
-        throw new Error('The EPUB reading order includes an unsupported non-XHTML chapter.');
+        throw new AppError('errSpineType');
       }
       const path = packagePath(item.getAttribute('href') ?? '', book.opfPath);
       if (read.has(path)) continue;
@@ -209,45 +210,44 @@ export async function readEdition(file: Blob, signal?: AbortSignal): Promise<Edi
       const title = document.getElementsByTagNameNS(XHTML, 'title')[0]?.textContent?.trim() || path;
       const chapter = { path, title, paragraphs };
       for (const paragraph of chapter.paragraphs) totalText += paragraph.length;
-      if (totalText > 16 * MIB) throw new Error('The EPUB contains more text than can be reviewed.');
+      if (totalText > 16 * MIB) throw new AppError('errTextLimit');
       chapters.push(chapter);
     }
-    if (!totalText) throw new Error('The EPUB reading order contains no readable text.');
-    const title = book.packageDocument.getElementsByTagNameNS(DC, 'title')[0]?.textContent?.trim() || 'Untitled EPUB';
+    if (!totalText) throw new AppError('errEmptyEpub');
+    const title = book.packageDocument.getElementsByTagNameNS(DC, 'title')[0]?.textContent?.trim() || undefined;
     return { title, chapters };
   });
 }
 
-const COPY_UNSUPPORTED = 'This EPUB contains active content or remote resources. You can still download the review reports.';
 const EXTERNAL = /^(?:[a-z][a-z\d+.-]*:|\/\/)/iu;
 
 function checkStyle(css: string) {
   for (const match of css.replace(/\/\*[\s\S]*?\*\//gu, '').matchAll(/(?:url\(\s*|@import\s+["'])(?:["'])?([^\s"')]+)/giu)) {
-    if (EXTERNAL.test(match[1]) && !match[1].startsWith('data:')) throw new Error(COPY_UNSUPPORTED);
+    if (EXTERNAL.test(match[1]) && !match[1].startsWith('data:')) throw new AppError('errActive');
   }
 }
 
 function checkDocument(document: Document) {
   for (const element of document.getElementsByTagName('*')) {
-    if (['script', 'iframe', 'embed', 'object', 'base'].includes(element.localName.toLowerCase())) throw new Error(COPY_UNSUPPORTED);
+    if (['script', 'iframe', 'embed', 'object', 'base'].includes(element.localName.toLowerCase())) throw new AppError('errActive');
     if (element.localName === 'style') checkStyle(element.textContent ?? '');
     for (const attribute of element.attributes) {
       const { localName: name, value } = attribute;
       const url = value.replace(/[\t\r\n]/gu, '').trim();
       if (/^on/iu.test(name) || name === 'srcdoc' || name === 'srcset' || (name === 'base' && EXTERNAL.test(url))
-          || (name === 'href' && /^javascript:/iu.test(url))) throw new Error(COPY_UNSUPPORTED);
+          || (name === 'href' && /^javascript:/iu.test(url))) throw new AppError('errActive');
       if (name === 'style') checkStyle(value);
       if (['src', 'poster', 'data', 'href'].includes(name) && element.localName !== 'a'
-          && EXTERNAL.test(url) && !url.startsWith('data:')) throw new Error(COPY_UNSUPPORTED);
+          && EXTERNAL.test(url) && !url.startsWith('data:')) throw new AppError('errActive');
     }
   }
 }
 
 export async function createMarkedEdition(file: Blob, locations: readonly Location[], signal?: AbortSignal) {
-  if (!locations.length) throw new Error('There are no selected passages to mark.');
+  if (!locations.length) throw new AppError('errNoSelection');
   return withArchive(file, signal, async entries => {
     const book = await readPackage(entries);
-    if (entries.has('META-INF/signatures.xml')) throw new Error('This EPUB has a digital signature. You can still download the review reports.');
+    if (entries.has('META-INF/signatures.xml')) throw new AppError('errSigned');
 
     const targets = new Map<string, Map<number, MarkRange[]>>();
     for (const location of locations) {
@@ -267,13 +267,13 @@ export async function createMarkedEdition(file: Blob, locations: readonly Locati
       const properties = item.getAttribute('properties')?.split(/\s+/u) ?? [];
       const type = item.getAttribute('media-type');
       if (EXTERNAL.test(href) || properties.some(value => value === 'scripted' || value === 'remote-resources')
-          || /javascript|ecmascript/iu.test(type ?? '')) throw new Error(COPY_UNSUPPORTED);
+          || /javascript|ecmascript/iu.test(type ?? '')) throw new AppError('errActive');
       if (type !== 'application/xhtml+xml' && type !== 'image/svg+xml' && type !== 'text/css') continue;
       const path = packagePath(href, book.opfPath);
       if (checked.has(path)) continue;
       checked.add(path);
       const entry = book.file(path);
-      if (!entry) throw new Error(`The EPUB is missing ${path}.`);
+      if (!entry) throw new AppError('errMissingEntry', { path });
       const original = await readText(entry, path, 8 * MIB);
       if (type === 'text/css') {
         checkStyle(original);
@@ -285,17 +285,17 @@ export async function createMarkedEdition(file: Blob, locations: readonly Locati
       if (!chapter || type !== 'application/xhtml+xml') continue;
       const paragraphs = chapterParagraphs(document, path);
       for (const [paragraph, marks] of chapter) {
-        if (!paragraphs[paragraph]) throw new Error('A selected paragraph could not be found in the EPUB.');
+        if (!paragraphs[paragraph]) throw new AppError('errMissingParagraph');
         markParagraph(paragraphs[paragraph], marks);
       }
       const contents = new XMLSerializer().serializeToString(document);
       const size = new TextEncoder().encode(contents).byteLength;
-      if (size > 8 * MIB) throw new Error('A marked chapter exceeds 8 MiB.');
+      if (size > 8 * MIB) throw new AppError('errChapterLimit');
       totalSize += size - entry.uncompressedSize;
       updated.set(path, contents);
     }
-    if (updated.size !== targets.size) throw new Error('A selected chapter could not be found in the EPUB.');
-    if (totalSize > 256 * MIB) throw new Error('The marked EPUB exceeds the uncompressed size limit.');
+    if (updated.size !== targets.size) throw new AppError('errMissingChapter');
+    if (totalSize > 256 * MIB) throw new AppError('errCopyLimit');
 
     const writer = new ZipWriter(new BlobWriter('application/epub+zip'), { useWebWorkers: false });
     await writer.add('mimetype', new TextReader('application/epub+zip'), {
@@ -316,7 +316,7 @@ export async function createMarkedEdition(file: Blob, locations: readonly Locati
     }
     signal?.throwIfAborted();
     const copy = await writer.close();
-    if (copy.size > 64 * MIB) throw new Error('The marked EPUB exceeds 64 MiB.');
+    if (copy.size > 64 * MIB) throw new AppError('errCopySize');
     return copy;
   });
 }

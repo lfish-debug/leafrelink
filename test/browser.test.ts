@@ -174,7 +174,16 @@ test('reports the affected input for invalid books and can retry through the for
     const alert = page.getByRole('alert');
     await alert.waitFor();
     assert.match(await alert.innerText(), /^Previous EPUB:/);
+    await page.getByRole('combobox', { name: 'Language' }).selectOption('zh-CN');
+    assert.match(await alert.innerText(), /^旧版 EPUB：/);
     await page.locator('[name=previous]').setInputFiles(await fileInput(previous));
+    await page.locator('[name=highlights]').setInputFiles({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{') });
+    await page.getByRole('button', { name: '对照两个版本' }).click();
+    await alert.waitFor();
+    assert.equal(await alert.innerText(), '高亮 JSON：高亮文件不是有效的 JSON。');
+    await page.getByRole('combobox', { name: '语言' }).selectOption('en');
+    assert.equal(await alert.innerText(), 'Highlights JSON: The highlights file is not valid JSON.');
+    await page.locator('[name=highlights]').setInputFiles(await fileInput(highlights));
     await page.getByRole('button', { name: 'Compare editions' }).click();
     await page.getByRole('heading', { name: 'Review highlights' }).waitFor();
     assert.equal(await page.locator('#results li').count(), 4);
@@ -205,6 +214,51 @@ test('keeps review exports available when a scripted EPUB cannot be copied', asy
     const summary = JSON.parse(await readDownload(page, 'Counts-only JSON', 'leafrelink-summary.json'));
     assert.equal(summary.total, 4);
     assert.equal(summary.counts.located, 2);
+  } finally {
+    await page.close();
+  }
+});
+
+test('switches language and theme without losing the current candidate or review decision', async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, colorScheme: 'light' });
+  try {
+    await openPage(page);
+    assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.locator('html[data-theme=dark]').waitFor();
+    assert.equal(await page.locator('html').evaluate(el => getComputedStyle(el).colorScheme), 'dark');
+    await page.getByRole('button', { name: 'Try the sample' }).click();
+    await page.getByRole('button', { name: /The lantern marks/ }).click();
+    await page.getByRole('combobox', { name: 'Candidate location' }).selectOption('1');
+    await page.getByRole('combobox', { name: 'Language' }).selectOption('zh-CN');
+    assert.equal(await page.locator('html').getAttribute('lang'), 'zh-CN');
+    assert.equal(await page.getByRole('combobox', { name: '候选位置' }).inputValue(), '1');
+    assert.match(await page.locator('#evidence').innerText(), /deckhand lifts the rope/);
+    await page.getByRole('button', { name: '确认位置' }).focus();
+    await page.keyboard.press('Enter');
+    assert.match(await page.locator('#counts').innerText(), /1 条已确认/);
+    assert.match(await page.locator('#evidence').innerText(), /deckhand lifts the rope/);
+    const html = await readDownload(page, 'HTML 报告', 'leafrelink-review.html');
+    assert.match(html, /<html lang="zh-CN">/);
+    assert.match(html, /已选候选 2/);
+    assert.match(html, /deckhand lifts the rope/);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.equal(await page.locator('.results').evaluate(el => el.scrollHeight <= el.clientHeight), true);
+    if (process.env.LEAFRELINK_MOBILE_SCREENSHOT) {
+      await page.screenshot({ path: process.env.LEAFRELINK_MOBILE_SCREENSHOT, fullPage: true });
+    }
+    await page.getByRole('combobox', { name: '主题' }).selectOption('light');
+    assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
+    await page.getByRole('combobox', { name: '语言' }).selectOption('en');
+    assert.match(await page.locator('#counts').innerText(), /1 confirmed/);
+    await page.getByRole('combobox', { name: 'Language' }).selectOption('zh-CN');
+    await page.reload();
+    await page.getByRole('heading', { name: '找回新版 EPUB 中的高亮' }).waitFor();
+    assert.equal(await page.getByRole('combobox', { name: '主题' }).inputValue(), 'light');
+    assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
+    assert.equal(await page.getByRole('heading', { name: '审阅高亮' }).isVisible(), false);
+    assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('leafrelink-')).sort()),
+      ['leafrelink-language', 'leafrelink-theme']);
   } finally {
     await page.close();
   }

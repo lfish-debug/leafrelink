@@ -1,3 +1,4 @@
+import { AppError } from './i18n.ts';
 const MAX_BYTES = 4 * 1024 * 1024;
 const MAX_ENTRIES = 2_000;
 
@@ -26,19 +27,19 @@ export function parseHighlights(json: string): Highlights {
   try {
     input = JSON.parse(json.replace(/^\uFEFF/u, ''));
   } catch {
-    throw new Error('The highlights file is not valid JSON.');
+    throw new AppError('errJson');
   }
   if (isRecord(input) && Array.isArray(input.documents)) {
-    throw new Error('This is a multi-book export. In KOReader, export highlights from the current book.');
+    throw new AppError('errMulti');
   }
   if (!isRecord(input) || !Array.isArray(input.entries)) {
-    throw new Error('Choose a KOReader single-book JSON export or a LeafRelink highlights file.');
+    throw new AppError('errEnvelope');
   }
   if (input.format !== undefined && (input.format !== 'leafrelink-highlights' || input.version !== 1)) {
-    throw new Error('This highlights format or version is unsupported.');
+    throw new AppError('errVersion');
   }
   if (input.entries.length > MAX_ENTRIES) {
-    throw new Error('Choose a highlights file with at most 2,000 entries.');
+    throw new AppError('errEntryCount');
   }
 
   return {
@@ -53,6 +54,6 @@ export function parseHighlights(json: string): Highlights {
 }
 
 export async function readHighlights(file: Blob): Promise<Highlights> {
-  if (file.size > MAX_BYTES) throw new Error('The highlights file exceeds 4 MiB.');
+  if (file.size > MAX_BYTES) throw new AppError('errHighlightsSize');
   return parseHighlights(await file.text());
 }

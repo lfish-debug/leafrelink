@@ -1,22 +1,9 @@
-import type { Location, Match, MatchReason, MatchStatus } from './matching.ts';
+import type { Location, Match, MatchStatus } from './matching.ts';
 
 export type Decision = number | 'skipped';
 export type ReviewStatus = MatchStatus | 'confirmed' | 'skipped';
 
-export const labels: Record<ReviewStatus, string> = {
-  located: 'Reliable match', review: 'Needs review', missing: 'Missing', unverified: 'Source unverified',
-  confirmed: 'Confirmed', skipped: 'Skipped',
-};
-
-export const reasons: Record<MatchReason, string> = {
-  exact: 'The passage is unique in both editions and has matching context.',
-  multiple: 'More than one location contains this passage.',
-  short: 'This passage is too short to mark as reliable automatically.',
-  context: 'The passage appears in both editions, but its immediate context changed.',
-  absent: 'The original passage does not appear in the revised edition.',
-  source: 'This passage could not be located in the previous edition.',
-  empty: 'This entry does not contain an importable text highlight.',
-};
+export const reviewStatuses: readonly ReviewStatus[] = ['located', 'review', 'missing', 'unverified', 'confirmed', 'skipped'];
 
 export function reviewStatus(match: Match, decision: Decision | undefined): ReviewStatus {
   if (decision === undefined) return match.status;
