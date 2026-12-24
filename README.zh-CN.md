@@ -59,3 +59,7 @@ npm run test:browser
 ```
 
 浏览器测试覆盖样例审阅、导出文件核验、无效输入和语言切换。EPUB 读写使用 ZIP.js，段落匹配在 Web Worker 中运行。
+
+## 开源协议
+
+LeafRelink 采用 [MIT 协议](LICENSE)。静态构建包含 [ZIP.js 的协议与版权声明](THIRD-PARTY-NOTICES.txt)。

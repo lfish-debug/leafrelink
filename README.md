@@ -59,3 +59,7 @@ npm run test:browser
 ```
 
 The browser tests run the sample, review decisions, download and inspect the files, and exercise invalid inputs and language switching. EPUB parsing and writing use ZIP.js, and the passage comparison runs in a Web Worker.
+
+## License
+
+LeafRelink uses the [MIT License](LICENSE). The static build includes the [ZIP.js license and copyright notices](THIRD-PARTY-NOTICES.txt).

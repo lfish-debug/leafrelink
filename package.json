@@ -1,6 +1,7 @@
 {
   "name": "leafrelink",
   "version": "0.1.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "description": "Review and carry your highlights from one EPUB edition to another, entirely in your browser.",
