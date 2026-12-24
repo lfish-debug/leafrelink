@@ -9,7 +9,12 @@ const container = '<container xmlns="urn:oasis:names:tc:opendocument:xmlns:conta
   + '<rootfiles><rootfile full-path="book/package.opf" media-type="application/oebps-package+xml"/></rootfiles></container>';
 
 async function sampleBook(revised: boolean): Promise<File> {
-  const writer = new ZipWriter(new Uint8ArrayWriter(), { useWebWorkers: false, extendedTimestamp: false });
+  const writer = new ZipWriter(new Uint8ArrayWriter(), {
+    useWebWorkers: false,
+    extendedTimestamp: false,
+    // Keep the ZIP timestamps stable across regenerations of the sample.
+    lastModDate: new Date(2026, 11, 1),
+  });
   const chapters = revised ? [
     { file: 'south-bank.xhtml', title: 'South Bank', body: `<p>Before dawn, travelers wait in pairs. ${repeated}</p>` },
     { file: 'crossing.xhtml', title: 'The Crossing', body: `<p>${kept}</p><p>After the bell, the deckhand lifts the rope. ${repeated}</p><p>The current turns <em>beneath the stone</em> bridge near the cafe\u0301.</p>` },

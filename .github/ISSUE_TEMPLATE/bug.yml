@@ -1,0 +1,41 @@
+name: Bug report
+description: Report a problem importing, matching, reviewing, or exporting a book.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use the sample books or a short, invented passage. Remove private text, notes, file paths and identifying metadata before posting. For security issues, follow the private reporting instructions in SECURITY.md.
+  - type: input
+    id: environment
+    attributes:
+      label: Browser and operating system
+      placeholder: Firefox 162 on Windows 11
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Where did the problem occur?
+      options:
+        - Import
+        - Matching
+        - Review
+        - EPUB export
+        - Report export
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the reader version and export format for import issues. If possible, use Try the sample.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and actual result
+      description: Include the visible error or the match status and candidate count.
+    validations:
+      required: true

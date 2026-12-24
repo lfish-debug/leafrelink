@@ -1,9 +1,18 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { parseHighlights, readHighlights } from '../src/annotations.ts';
 import { matchHighlights } from '../src/matching.ts';
 import { createReport, createSummary, reportHtml } from '../src/report.ts';
 import type { Decision } from '../src/review.ts';
+import { loadSample } from '../src/sample.ts';
+
+test('the downloadable examples match the built-in sample', async () => {
+  for (const file of await loadSample()) {
+    const saved = await readFile(new URL(`../examples/${file.name}`, import.meta.url));
+    assert.deepEqual(saved, Buffer.from(await file.arrayBuffer()), file.name);
+  }
+});
 
 const quote = 'The water rose beyond the iron gates.';
 const chapter = (paragraphs: string[]) => [{ title: 'River', path: 'river.xhtml', paragraphs }];

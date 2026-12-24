@@ -17,6 +17,8 @@ Open the local URL printed by Vite, usually `http://localhost:5173`, and choose 
 
 Choose **Marked EPUB copy** to download a copy of the revised edition with the three selected passages highlighted. **HTML report** records all four results, including the removed passage.
 
+Use the [example files](examples/README.md) to try the same comparison through the three file inputs.
+
 ## Compare your own books
 
 1. In KOReader, open the previous edition. Open **Export highlights** or **Export highlights and notes** (the label varies by version). Under **Choose formats and services**, enable JSON. Select **Export all notes in current book** or **Export from current book**.
@@ -34,6 +36,10 @@ Choose **Marked EPUB copy** to download a copy of the revised edition with the t
 LeafRelink reads **reflowable, readable EPUBs** and a single book's highlights. Text matching tolerates Unicode composition and white-space differences. Rewritten passages can remain unmatched. Protected or fixed-layout books are unsupported. Signed EPUBs and books with detected active content or remote resources can still yield review reports when readable. They cannot produce a marked copy.
 
 Files and comparisons are processed in memory on your device. LeafRelink stores your language and theme selection in browser storage. The full reports contain excerpts and notes, so use the counts-only JSON when you want to share results without quoting your books.
+
+## Compatibility
+
+The KOReader 2026.07.1 JSON exporter produced the test input using simulated reader services. Testing on a physical device is pending. The sample editions and marked copy passed EPUBCheck 5.4.0. SumatraPDF 3.6.1 opened the copy and MuPDF 1.28.6 rendered the three highlights. Both reported an EPUB version warning, and SumatraPDF also logged a read warning.
 
 ## Build and test
 
@@ -61,6 +67,10 @@ npm run test:browser
 ```
 
 The browser tests run the sample, review decisions, download and inspect the files, and exercise invalid inputs and language switching. EPUB parsing and writing use ZIP.js, and the passage comparison runs in a Web Worker.
+
+## Contributing
+
+See [the contribution guide](CONTRIBUTING.md), [change history](CHANGELOG.md) and [security policy](SECURITY.md).
 
 ## License
 

@@ -9,6 +9,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "sample": "node scripts/write-sample.mjs",
     "dev": "vite",
     "build": "npm run check && vite build",
     "check": "tsc --noEmit",
