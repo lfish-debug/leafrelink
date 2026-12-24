@@ -19,7 +19,7 @@ npm run dev
 
 ## 对照自己的书籍
 
-1. 在 KOReader 中打开旧版，在「导出高亮和笔记」的「选择格式和服务」中启用 JSON，然后导出当前书籍的高亮。
+1. 在 KOReader 中打开旧版，进入「导出高亮」或「导出高亮和笔记」。在「选择格式和服务」中启用 JSON，再选择「导出当前书籍的所有笔记」或「从当前书籍导出」。菜单名称因版本而异。
 2. 在 LeafRelink 中选择旧版 EPUB、新版 EPUB 与单书高亮 JSON，点击 **对照两个版本**。
 3. 审阅结果并确认要迁移的位置，或跳过无需写入副本的高亮。人工决定可以撤销。
 4. 下载 EPUB 副本或审阅报告。刷新页面会清空当前比较结果。
@@ -50,6 +50,8 @@ npm test
 npx playwright-core install chromium
 npm run test:browser
 ```
+
+使用 Firefox 时，运行 `npx playwright-core install firefox`，将环境变量 `LEAFRELINK_ENGINE` 设为 `firefox`，再运行 `npm run test:browser`。
 
 也可以将 `LEAFRELINK_BROWSER` 设为本机 Chromium 系浏览器的可执行文件路径，再运行 `npm run test:browser`。例如在 PowerShell 中：
 

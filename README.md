@@ -19,7 +19,7 @@ Choose **Marked EPUB copy** to download a copy of the revised edition with the t
 
 ## Compare your own books
 
-1. In KOReader, open the previous edition. In **Export highlights and notes**, open **Choose formats and services**, enable JSON, and export from the current book.
+1. In KOReader, open the previous edition. Open **Export highlights** or **Export highlights and notes** (the label varies by version). Under **Choose formats and services**, enable JSON. Select **Export all notes in current book** or **Export from current book**.
 2. Select the previous EPUB, the revised EPUB, and the exported single-book JSON in LeafRelink. Choose **Compare editions**.
 3. Review the comparison. Confirm a candidate to include it, or skip a highlight to leave it out of the marked copy. You can reset any manual decision.
 4. Download the marked EPUB and any reports you want to keep. Refreshing the page clears the current comparison.
@@ -50,6 +50,8 @@ Run the browser tests after building. To download the Chromium version supplied 
 npx playwright-core install chromium
 npm run test:browser
 ```
+
+For Firefox, run `npx playwright-core install firefox` and set `LEAFRELINK_ENGINE=firefox` in your shell before running `npm run test:browser`.
 
 To use an existing Chromium-based browser, set `LEAFRELINK_BROWSER` to its executable path before running `npm run test:browser`. For example, in PowerShell:
 

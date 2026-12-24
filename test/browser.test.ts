@@ -3,7 +3,7 @@ import { writeFile } from 'node:fs/promises';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { BlobReader, TextReader, TextWriter, Uint8ArrayWriter, ZipReader, ZipWriter } from '@zip.js/zip.js';
-import { chromium, type Browser, type Page } from 'playwright-core';
+import { chromium, firefox, type Browser, type Page } from 'playwright-core';
 import { preview, type PreviewServer } from 'vite';
 import { loadSample } from '../src/sample.ts';
 
@@ -16,7 +16,8 @@ before(async () => {
   const address = server.httpServer.address();
   assert(address && typeof address !== 'string');
   origin = `http://127.0.0.1:${address.port}`;
-  browser = await chromium.launch({
+  const engine = process.env.LEAFRELINK_ENGINE === 'firefox' ? firefox : chromium;
+  browser = await engine.launch({
     executablePath: process.env.LEAFRELINK_BROWSER || undefined,
     headless: true,
   });

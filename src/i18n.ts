@@ -16,7 +16,7 @@ const messages = {
   revisedFile: ['Revised EPUB', '新版 EPUB'],
   highlightsFile: ['Highlights JSON', '高亮 JSON'],
   exportHelp: ['Export highlights from KOReader', '从 KOReader 导出高亮'],
-  exportHelpSteps: ['Open the previous edition in KOReader. Under “Export highlights and notes”, enable JSON in “Choose formats and services”, then export from the current book.', '在 KOReader 中打开旧版，进入「导出高亮和笔记」，在「选择格式和服务」中启用 JSON，再导出当前书籍的高亮。'],
+  exportHelpSteps: ['Open the previous edition in KOReader. In “Export highlights” or “Export highlights and notes”, open “Choose formats and services” and enable JSON. Then export notes from the current book.', '在 KOReader 中打开旧版，进入「导出高亮」或「导出高亮和笔记」，在「选择格式和服务」中启用 JSON，再导出当前书籍的笔记。'],
   compare: ['Compare editions', '对照两个版本'],
   cancel: ['Cancel', '取消'],
   reviewHeading: ['Review highlights', '审阅高亮'],
