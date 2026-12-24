@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseHighlights, readHighlights } from '../src/annotations.ts';
 import { matchHighlights } from '../src/matching.ts';
+import { createReport, createSummary, reportHtml } from '../src/report.ts';
+import type { Decision } from '../src/review.ts';
 
 const quote = 'The water rose beyond the iron gates.';
 const chapter = (paragraphs: string[]) => [{ title: 'River', path: 'river.xhtml', paragraphs }];
@@ -50,4 +52,43 @@ test('keeps actual duplicate counts, bounds evidence, and avoids cross-paragraph
   assert.equal(many.targets.length, 40);
   assert.equal(locate(['boat'], ['boats', 'a steamboat'], 'boat').status, 'missing');
   assert.equal(locate([quote], ['The water rose', 'beyond the iron gates.']).status, 'missing');
+});
+
+test('reports a reader’s selection and skip separately from the initial evidence', () => {
+  const matches = matchHighlights(chapter([quote, 'Missing from the revised book.']), chapter([quote, quote]), [
+    { id: 1, text: quote, note: 'Use the second passage.' },
+    { id: 2, text: 'Missing from the revised book.' },
+  ]);
+  const decisions = new Map<number, Decision>([[1, 1], [2, 'skipped']]);
+  const report = createReport({ previous: 'First edition', revised: 'Second edition' }, matches, decisions);
+  const [confirmed, skipped] = report.entries;
+  assert.equal(report.version, 1);
+  assert.equal(confirmed.status, 'confirmed');
+  assert.equal(confirmed.initialStatus, 'review');
+  assert.equal(confirmed.selectedTarget, 1);
+  assert.equal(confirmed.targets[1].paragraph, 1);
+  assert.equal(confirmed.highlight.note, 'Use the second passage.');
+  assert.equal(skipped.initialStatus, 'missing');
+  assert.equal(skipped.status, 'skipped');
+  assert.equal(skipped.selectedTarget, null);
+  assert.deepEqual(createSummary(matches, decisions), {
+    format: 'leafrelink-summary', version: 1, total: 2,
+    counts: { located: 0, review: 0, missing: 0, unverified: 0, confirmed: 1, skipped: 1 },
+  });
+  const reset = createReport(report.editions, matches, new Map());
+  assert.equal(reset.entries[0].status, 'review');
+  assert.equal(reset.entries[0].selectedTarget, null);
+});
+
+test('escapes imported text in an offline HTML report and supports empty reports', () => {
+  const privateNote = '<img src="https://example.com" onerror="alert(1)">';
+  const [match] = matchHighlights(chapter([quote]), chapter([quote]), [{ id: 1, text: quote, note: privateNote }]);
+  const report = createReport({ previous: '<book> & co', revised: 'Edition 2' }, [match], new Map());
+  assert.equal(report.entries[0].selectedTarget, 0);
+  const html = reportHtml(report);
+  assert.match(html, /&lt;book&gt; &amp; co/);
+  assert.match(html, /&lt;img src=/);
+  assert.doesNotMatch(html, /<img\b|<script\b/);
+  assert.match(html, /default-src 'none'/);
+  assert.match(reportHtml(createReport(report.editions, [], new Map())), /contains no highlights/);
 });

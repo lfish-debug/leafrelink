@@ -30,7 +30,17 @@ async function openPage(page: Page, url = origin) {
   await page.getByRole('heading', { name: 'Find your highlights in a revised EPUB' }).waitFor();
 }
 
-test('runs the real EPUB sample offline and lets a reader confirm and reset a repeated passage', async () => {
+async function readDownload(page: Page, button: string, filename: string) {
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: button, exact: true }).click(),
+  ]);
+  assert.equal(download.suggestedFilename(), filename);
+  const stream = await download.createReadStream();
+  return Buffer.concat(await stream.toArray()).toString('utf8');
+}
+
+test('reviews repeated passages and downloads complete reports from the offline sample', async () => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   try {
     const assetsOrigin = 'https://leafrelink.test';
@@ -64,8 +74,31 @@ test('runs the real EPUB sample offline and lets a reader confirm and reset a re
     if (process.env.LEAFRELINK_SCREENSHOT) {
       await page.screenshot({ path: process.env.LEAFRELINK_SCREENSHOT, fullPage: true });
     }
+    const filter = page.getByRole('combobox', { name: 'Show' });
+    await filter.selectOption('confirmed');
+    assert.equal(await page.locator('#results li').count(), 1);
+    const review = JSON.parse(await readDownload(page, 'Review JSON', 'leafrelink-review.json'));
+    assert.equal(review.format, 'leafrelink-review');
+    assert.equal(review.entries.length, 4);
+    assert.equal(review.entries[1].targets[review.entries[1].selectedTarget].chapter, 'The Crossing');
+    assert.equal(review.entries[1].status, 'confirmed');
+    assert.match(review.entries[1].highlight.note, /after the bell/);
+    const summary = JSON.parse(await readDownload(page, 'Counts-only JSON', 'leafrelink-summary.json'));
+    assert.deepEqual(summary, { format: 'leafrelink-summary', version: 1, total: 4, counts: review.counts });
+    const html = await readDownload(page, 'HTML report', 'leafrelink-review.html');
+    const htmlEntries = await page.evaluate(content => {
+      const report = new DOMParser().parseFromString(content, 'text/html');
+      return Array.from(report.querySelectorAll('section'), entry => entry.textContent);
+    }, html);
+    assert.equal(htmlEntries.length, 4);
+    assert.match(htmlEntries[1], /Candidate 2 selected/);
+    assert.match(htmlEntries[1], /The Crossing/);
+    assert.match(htmlEntries[2], /Missing/);
+    await filter.selectOption('all');
     await page.getByRole('button', { name: 'Reset decision' }).click();
     assert.match(await page.locator('#counts').innerText(), /1 needs review/);
+    const afterReset = JSON.parse(await readDownload(page, 'Review JSON', 'leafrelink-review.json'));
+    assert.equal(afterReset.entries[1].selectedTarget, null);
     assert.deepEqual(unexpectedOrigins, []);
   } finally {
     await page.close();

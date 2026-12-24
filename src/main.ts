@@ -1,6 +1,8 @@
 import { readHighlights } from './annotations.ts';
 import { readEdition } from './epub.ts';
-import { matchHighlights, type Location, type Match, type MatchReason } from './matching.ts';
+import type { Location, Match } from './matching.ts';
+import { createReport, createSummary, reportHtml, type EditionTitles } from './report.ts';
+import { countStatuses, labels, reasons, reviewStatus, type Decision, type ReviewStatus } from './review.ts';
 import { loadSample } from './sample.ts';
 
 const form = document.querySelector<HTMLFormElement>('#imports')!;
@@ -15,26 +17,13 @@ const counts = document.querySelector<HTMLParagraphElement>('#counts')!;
 const filter = document.querySelector<HTMLSelectElement>('#filter')!;
 const results = document.querySelector<HTMLUListElement>('#results')!;
 const evidence = document.querySelector<HTMLElement>('#evidence')!;
+const downloadStatus = document.querySelector<HTMLParagraphElement>('#download-status')!;
 
-type Decision = number | 'skipped';
 const decisions = new Map<number, Decision>();
 let matches: Match[] = [];
+let editions: EditionTitles | undefined;
 let selected: number | undefined;
 let active: AbortController | undefined;
-
-const labels = {
-  located: 'Reliable match', review: 'Needs review', missing: 'Missing', unverified: 'Source unverified',
-  confirmed: 'Confirmed', skipped: 'Skipped',
-};
-const reasons: Record<MatchReason, string> = {
-  exact: 'The passage is unique in both editions and has matching context.',
-  multiple: 'More than one location contains this passage. Review the surrounding text.',
-  short: 'This passage is too short to mark as reliable automatically.',
-  context: 'The passage appears in both editions, but its immediate context changed.',
-  absent: 'The original passage does not appear in the revised edition.',
-  source: 'This passage could not be located in the previous edition.',
-  empty: 'This entry does not contain an importable text highlight.',
-};
 
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, className?: string) {
   const element = document.createElement(tag);
@@ -43,10 +32,8 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, clas
   return element;
 }
 
-function stateOf(match: Match): keyof typeof labels {
-  const decision = decisions.get(match.highlight.id);
-  if (decision === undefined) return match.status;
-  return decision === 'skipped' ? 'skipped' : 'confirmed';
+function stateOf(match: Match): ReviewStatus {
+  return reviewStatus(match, decisions.get(match.highlight.id));
 }
 
 function excerpt(location: Location) {
@@ -118,10 +105,10 @@ function renderEvidence(match: Match) {
 
 function render(focus = false) {
   const visible = matches.filter(match => filter.value === 'all' || stateOf(match) === filter.value);
-  const distribution = Object.keys(labels) as Array<keyof typeof labels>;
+  const distribution = countStatuses(matches, decisions);
   counts.textContent = matches.length
-    ? distribution.map(key => ({ key, count: matches.filter(match => stateOf(match) === key).length }))
-      .filter(item => item.count).map(({ key, count }) => {
+    ? (Object.keys(labels) as ReviewStatus[]).filter(key => distribution[key] > 0).map(key => {
+        const count = distribution[key];
         const label = key === 'located' && count > 1 ? 'reliable matches' : labels[key].toLowerCase();
         return `${count} ${label}`;
       }).join(' · ')
@@ -157,12 +144,14 @@ function reset() {
   active = undefined;
   decisions.clear();
   matches = [];
+  editions = undefined;
   selected = undefined;
   workspace.hidden = true;
   evidence.replaceChildren();
   results.replaceChildren();
   errors.hidden = true;
   status.textContent = '';
+  downloadStatus.textContent = '';
   busy(false);
 }
 
@@ -210,6 +199,7 @@ async function compare(getFiles: () => Promise<[File, File, File]>) {
     }
     signal.throwIfAborted();
     filter.value = 'all';
+    editions = { previous: previous.title, revised: revised.title };
     workspace.hidden = false;
     status.textContent = `${previous.title} → ${revised.title}`;
     render();
@@ -225,6 +215,32 @@ async function compare(getFiles: () => Promise<[File, File, File]>) {
     }
   }
 }
+
+function download(body: string, mediaType: string, filename: string) {
+  const link = node('a');
+  const url = URL.createObjectURL(new Blob([body], { type: `${mediaType};charset=utf-8` }));
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+  downloadStatus.textContent = `Download requested for ${filename}.`;
+}
+
+function json(value: unknown) {
+  return `${JSON.stringify(value, null, 2)}\n`;
+}
+
+document.querySelector('#download-html')!.addEventListener('click', () => {
+  if (editions) download(reportHtml(createReport(editions, matches, decisions)), 'text/html', 'leafrelink-review.html');
+});
+document.querySelector('#download-review')!.addEventListener('click', () => {
+  if (editions) download(json(createReport(editions, matches, decisions)), 'application/json', 'leafrelink-review.json');
+});
+document.querySelector('#download-summary')!.addEventListener('click', () => {
+  if (editions) download(json(createSummary(matches, decisions)), 'application/json', 'leafrelink-summary.json');
+});
 
 inputs.forEach(input => input.addEventListener('change', reset));
 form.addEventListener('submit', event => {

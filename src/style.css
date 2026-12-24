@@ -95,6 +95,9 @@ nav label { font-size: .9rem; margin-right: .45rem; color: var(--quiet); }
 .excerpt mark { background: var(--mark); color: var(--ink); }
 .note { border-inline-start: 2px solid var(--line); padding-inline-start: .65rem; color: var(--quiet); }
 .actions { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: 1rem; }
+.exports { border-block-start: 1px solid var(--line); margin-top: 1.5rem; padding-top: 1rem; }
+.exports p { color: var(--quiet); font-size: .9rem; margin: .45rem 0 0; }
+.exports #download-status:empty { margin: 0; }
 
 @media (max-width: 46rem) {
   .file-grid, .review-grid, .evidence-grid { grid-template-columns: 1fr; }

@@ -54,6 +54,16 @@
           </nav>
           <article id="evidence" aria-label="Selected highlight"></article>
         </div>
+        <section class="exports" aria-labelledby="export-heading">
+          <h3 id="export-heading">Download review</h3>
+          <p>HTML and review JSON include passages and notes. The summary contains only counts.</p>
+          <div class="actions">
+            <button type="button" id="download-html">HTML report</button>
+            <button type="button" id="download-review" class="secondary">Review JSON</button>
+            <button type="button" id="download-summary" class="secondary">Counts-only JSON</button>
+          </div>
+          <p id="download-status" role="status"></p>
+        </section>
       </section>
     </main>
     <script type="module" src="/src/main.ts"></script>
